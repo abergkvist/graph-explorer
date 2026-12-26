@@ -353,8 +353,9 @@ supported: the server refuses to start. `LOAD CSV` is not available, so a query 
 or network addresses.
 
 In read mode the server checks every query before sending it. A query is rejected if it has a write
-clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `DROP`, `FOREACH`), an administration command, or a
-call to a procedure whose name says it writes. The check reads the text, so a variable named like a
+clause (`CREATE`, `INSERT`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `DROP`, `FOREACH`), an administration
+command such as `ALTER`, `GRANT` or `TERMINATE` (also after a `USE` or `CYPHER` prefix), or a call to a
+procedure whose name says it writes. The check reads the text, so a variable named like a
 clause (`set`) can be rejected; write it in backticks. The transaction rules below still apply behind
 the check.
 
@@ -391,8 +392,8 @@ Setting `GRAPH_ACCESS_MODE=write` is your decision. Know what it means:
   addresses in Neo4j.
 - Procedures installed in your database may have side effects outside the transaction. Those whose
   names do not reveal it still run.
-- Neo4j administration commands that are not writes: `TERMINATE TRANSACTIONS` is rejected, but with an
-  administrator login `SHOW TRANSACTIONS` still shows other users' query text and parameters.
+- Neo4j administration commands that are not writes: `TERMINATE TRANSACTIONS` is rejected, also after a `USE`
+  or `CYPHER` prefix, but with an administrator login `SHOW TRANSACTIONS` still shows other users' query text and parameters.
   Neo4j Community Edition has no restricted users, so do not point the server at a shared instance there.
 
 If your database edition supports users with limited rights, connect with one that can only read.

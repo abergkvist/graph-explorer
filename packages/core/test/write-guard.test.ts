@@ -23,6 +23,14 @@ const rejects: [string, string][] = [
   ["CALL gds.pageRank.write('g', {}) YIELD nodePropertiesWritten", "(CALL gds.pageRank.write)"],
   ["STORAGE MODE IN_MEMORY_ANALYTICAL", "(STORAGE)"],
   ["TERMINATE TRANSACTIONS 'neo4j-transaction-1'", "(TERMINATE)"],
+  ["MATCH (n) RETURN n //x\rCREATE (m)", "(CREATE)"],
+  ["INSERT (n:A)", "(INSERT)"],
+  ["USE neo4j TERMINATE TRANSACTIONS 'neo4j-transaction-1'", "(TERMINATE)"],
+  ["CYPHER 5 TERMINATE TRANSACTIONS 'neo4j-transaction-1'", "(TERMINATE)"],
+  ["SHOW TRANSACTIONS YIELD transactionId AS t TERMINATE TRANSACTIONS t", "(TERMINATE)"],
+  ["USE system ALTER USER bob SET PASSWORD 'x'", "(ALTER)"],
+  ["USE neo4j STOP DATABASE x", "(STOP)"],
+  ["DEALLOCATE DATABASES FROM SERVER 'x'", "(DEALLOCATE)"],
 ];
 const unreadable = ["RETURN 'open", "MATCH (n) /* open", "MATCH (n:`open) RETURN n"];
 const allows = [

@@ -7,10 +7,15 @@ import type { QueryRunner } from "./runner.ts";
 
 type Token = { kind: "word" | "name" | "string" | "number" | "punct"; text: string; start: number; end: number };
 
-const DATA_WRITES = new Set(["CREATE", "MERGE", "SET", "DELETE", "DETACH", "REMOVE", "DROP", "FOREACH"]);
+// INSERT is GQL's synonym for CREATE. The administration words here can follow other clauses
+// (`SHOW TRANSACTIONS … TERMINATE TRANSACTIONS t`), so they count anywhere.
+const DATA_WRITES = new Set([
+  "CREATE", "INSERT", "MERGE", "SET", "DELETE", "DETACH", "REMOVE", "DROP", "FOREACH",
+  "ALTER", "RENAME", "GRANT", "DENY", "REVOKE", "TERMINATE", "DEALLOCATE", "REALLOCATE",
+]);
+// Common variable names, so they count only as the first word of a statement.
 const ADMINISTRATION = new Set([
-  "ALTER", "RENAME", "GRANT", "DENY", "REVOKE", "TERMINATE", "START", "STOP", "ANALYZE", "FREE", "STORAGE",
-  "REGISTER", "UNREGISTER", "LOCK", "UNLOCK", "RECOVER", "ENABLE", "DISABLE",
+  "START", "STOP", "ANALYZE", "FREE", "STORAGE", "REGISTER", "UNREGISTER", "LOCK", "UNLOCK", "RECOVER", "ENABLE", "DISABLE",
 ]);
 const WRITING_SEGMENTS = new Set([
   "create", "merge", "refactor", "periodic", "do", "atomic", "lock", "trigger", "export", "import", "export_util",
@@ -42,8 +47,9 @@ function tokenize(cypher: string): Token[] | undefined {
     if (/\s/u.test(c)) {
       i++;
     } else if (cypher.startsWith("//", i)) {
-      const end = cypher.indexOf("\n", i);
-      i = end < 0 ? cypher.length : end + 1;
+      // Neo4j ends a line comment at \r as well as \n.
+      const end = cypher.slice(i).search(/[\r\n]/);
+      i = end < 0 ? cypher.length : i + end + 1;
     } else if (cypher.startsWith("/*", i)) {
       const end = cypher.indexOf("*/", i + 2);
       if (end < 0) return undefined;
@@ -98,6 +104,13 @@ export function checkReadOnly(cypher: string): string | undefined {
     if (token.kind !== "word") continue;
     const upper = token.text.toUpperCase();
     if (first && (upper === "EXPLAIN" || upper === "PROFILE")) {
+      statementStart = true;
+      continue;
+    }
+    if (first && upper === "USE") {
+      // `USE db` (dotted or quoted) leaves the next word first in the statement.
+      while ((tokens[i + 1]?.kind === "word" || tokens[i + 1]?.kind === "name") && tokens[i + 2]?.text === ".") i += 2;
+      if (tokens[i + 1]?.kind === "word" || tokens[i + 1]?.kind === "name") i++;
       statementStart = true;
       continue;
     }
