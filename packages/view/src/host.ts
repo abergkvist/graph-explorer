@@ -80,7 +80,7 @@ export function useHost(): Host {
   useEffect(() => {
     // Vite dev server outside a host, or with ?demo=graph|table|value|empty: show example data.
     if (import.meta.env.DEV && (window.parent === window || new URLSearchParams(location.search).has("demo"))) {
-      void import("./demo.ts").then(({ demo }) => {
+      void import("@mcp-graph-explorer/ui-core/fixtures").then(({ demo }) => {
         const query = new URLSearchParams(location.search);
         setFrame({ ...initialFrame, theme: query.get("theme") === "dark" ? "dark" : "light", height: "100dvh", canExpand: true });
         setState(stateOf({ structuredContent: demo(query.get("demo") ?? "graph") }));

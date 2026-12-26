@@ -435,6 +435,18 @@ pnpm install
 pnpm build
 ```
 
+The packages:
+
+- `normalizer`: turns database results into one graph or table shape; used by `core`, `ui-core` and `view`.
+- `core`: dialects, runner, limits, schema, summary and the write guard, with no MCP code; used by `server`.
+- `server`: the published `mcp-graph-explorer` package, the MCP tools; bundles `core` and the built `view`.
+- `ui-core`: the graph and table components, source only; used by `view`.
+- `view`: the MCP Apps shell around `ui-core`, built into one HTML file for `server`.
+
+To work on `ui-core` without a host or a database, start the fixtures page with
+`pnpm --filter @mcp-graph-explorer/ui-core dev` and open `/?fixture=graph`
+(also `table`, `value`, `empty`, `cut`; add `&theme=dark`).
+
 To run your build, use these in the [configuration](#quick-start), with absolute paths:
 
 ```json
