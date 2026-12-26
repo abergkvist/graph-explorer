@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Json } from "@mcp-graph-explorer/normalizer";
-import { Button } from "@/components/ui/button";
+import { Button } from "./ui/button.tsx";
 import { cellText } from "./data-table.tsx";
 
 interface Props {

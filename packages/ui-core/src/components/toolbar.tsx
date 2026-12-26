@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import type { GraphResult } from "@mcp-graph-explorer/normalizer";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "./ui/badge.tsx";
+import { Input } from "./ui/input.tsx";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select.tsx";
 import { hasCoordinates, LAYOUTS, type LayoutName } from "../layouts.ts";
 import { labelStyles } from "../model.ts";
 import { PALETTE, type Theme } from "../palette.ts";

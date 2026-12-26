@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { App } from "@modelcontextprotocol/ext-apps";
 import type { GraphResult, SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
 import { parseResult } from "./model.ts";
-import type { Theme } from "./palette.ts";
+import type { Theme } from "@mcp-graph-explorer/ui-core";
 
 export type ViewState =
   | { kind: "loading" }

@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -13,5 +12,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   // Notices for the libraries inside the HTML; the server package ships them.
   build: { license: { fileName: "licenses.md" } },
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // One React for the view and ui-core.
+  resolve: { dedupe: ["react", "react-dom"] },
 });

@@ -1,18 +1,12 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cutText, mergeGraphs } from "@mcp-graph-explorer/normalizer/graph";
 import type { GraphResult, ViewQuery } from "@mcp-graph-explorer/normalizer";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cellText, DataTable } from "./components/data-table.tsx";
-import { EdgeDetails } from "./components/edge-details.tsx";
-import { GraphCanvas } from "./components/graph-canvas.tsx";
-import { NodeDetails } from "./components/node-details.tsx";
-import { QueryPanel } from "./components/query-panel.tsx";
-import { Toolbar } from "./components/toolbar.tsx";
 import { useHost, type Host } from "./host.ts";
-import { hasCoordinates, type LayoutName } from "./layouts.ts";
-import { cutNote, modelContext, pickView, searchNodes, writeNote, type Captions, type Selection } from "./model.ts";
-import type { Theme } from "./palette.ts";
+import {
+  Button, cellText, cutNote, DataTable, EdgeDetails, GraphCanvas, hasCoordinates, NodeDetails, pickView, QueryPanel, searchNodes,
+  Tabs, TabsList, TabsTrigger, Toolbar, writeNote, type Captions, type LayoutName, type Selection, type Theme,
+} from "@mcp-graph-explorer/ui-core";
+import { modelContext } from "./model.ts";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
