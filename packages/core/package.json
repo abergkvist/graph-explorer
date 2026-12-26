@@ -1,0 +1,28 @@
+{
+  "name": "@mcp-graph-explorer/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Database logic shared by the MCP server and other hosts: runners, dialects, queries, schema",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mcp-graph-explorer/normalizer": "workspace:*",
+    "neo4j-driver": "^6.3.2"
+  },
+  "optionalDependencies": {
+    "@relate/relate": "1.4.0"
+  }
+}

@@ -2,15 +2,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { adapterFor, createRelateRunner, createRunner, readOntology, type OntologyFile } from "@mcp-graph-explorer/core";
 import { loadConfig } from "./config.ts";
-import { adapterFor } from "./dialects/index.ts";
-import { createRelateRunner } from "./relate-runner.ts";
-import { createRunner } from "./runner.ts";
 import { createSelectionStore } from "./selection.ts";
 import { createServer } from "./server.ts";
 import { createCaptionStore } from "./captions.ts";
 import { createViewQueryStore } from "./view-query.ts";
-import { type OntologyFile, readOntology } from "./ontology.ts";
 
 // stdout belongs to MCP; log to stderr only.
 function configOrExit() {

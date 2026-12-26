@@ -3,17 +3,12 @@ import { readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
-import { LIMITS } from "./config.ts";
-import type { DialectAdapter } from "./dialects/index.ts";
+import {
+  applyLimits, describeSelection, LIMITS, neighborhood, queryData, readNames, readOntology, readSchema, runCypher, summarize,
+  type DialectAdapter, type OntologyFile, type QueryRunner,
+} from "@mcp-graph-explorer/core";
 import type { CaptionStore } from "./captions.ts";
-import { applyLimits } from "./limits.ts";
-import { describeSelection, neighborhood } from "./neighbors.ts";
-import { queryData, runCypher } from "./query.ts";
-import type { QueryRunner } from "./runner.ts";
-import { readNames, readSchema } from "./schema.ts";
 import type { SelectionStore } from "./selection.ts";
-import { summarize } from "./summary.ts";
-import { type OntologyFile, readOntology } from "./ontology.ts";
 import type { ViewQueryStore } from "./view-query.ts";
 
 export interface ServerDeps {
