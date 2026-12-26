@@ -1,32 +1,12 @@
 import { resolve } from "node:path";
-import type { Dialect } from "@mcp-graph-explorer/normalizer";
-import { dialects } from "./dialects/index.ts";
+import { dialects, type ConnectionConfig } from "@mcp-graph-explorer/core";
 
-export interface Config {
-  uri: string;
-  user: string;
-  password: string;
-  database?: string;
-  dialect: Dialect;
-  accessMode: "read" | "write";
+export interface Config extends ConnectionConfig {
   /** Path to a file describing what the graph means; see ontology.ts. */
   ontologyPath?: string;
   /** Set when Relate is used instead of a database over Bolt. No store means the bundled example. */
   relate?: { store?: string };
 }
-
-export const LIMITS = {
-  maxRows: 1000,
-  maxNodes: 500,
-  maxEdges: 2000,
-  timeoutMs: 30000,
-  maxStructuredChars: 140000,
-  maxTableRowsForModel: 50,
-  maxNeighbors: 25,
-  maxExpandEdges: 50,
-  /** What query_cypher returns to the model. */
-  query: { maxNodes: 100, maxEdges: 100, maxStructuredChars: 20_000 },
-} as const;
 
 function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T {
   const chosen = value || allowed[0]!;

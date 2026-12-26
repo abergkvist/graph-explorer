@@ -87,7 +87,7 @@ describe("Relate runner", () => {
     expect(await count("MATCH (st:StopTime) WHERE st.pickup_type IS NULL OR st.drop_off_type IS NULL RETURN count(st)")).toBe(0);
   });
   it("rejects writes, also when asked to write", async () => {
-    await expect(runner.run("CREATE (:X)", {}, 1000, true)).rejects.toThrow(/read-only mode/);
+    await expect(runner.run("CREATE (:X)", {}, 1000, true)).rejects.toThrow(/read-only/);
     expect(runner.accessMode).toBe("read");
   });
   it("passes the engine's own error on", async () => {

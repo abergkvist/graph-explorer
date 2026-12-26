@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
-import { Button } from "@/components/ui/button";
+import { Button } from "./ui/button.tsx";
 import { editedQuery } from "../model.ts";
 import { CodeEditor } from "./code-editor.tsx";
 

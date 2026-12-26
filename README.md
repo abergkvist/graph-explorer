@@ -211,9 +211,10 @@ A worked example, including a generator that produces such a brief from a publis
 
 ### Before you connect your database
 
-- The server is **read-only by default** and relies on the database to enforce it.
-- **ArcadeDB does not fully:** schema changes are kept even in read mode (tested: 26.10.2). Use it
-  only with data you can restore.
+- The server is **read-only by default**. It checks every query before sending it and relies on the
+  database to enforce read mode as well.
+- **ArcadeDB does not enforce it:** schema changes are kept even in read mode (tested: 26.10.2), so
+  there the check before sending is what stops them. Use it only with data you can restore.
 - Query results are [sent to the language model](#what-is-sent-to-the-model).
 
 ### Claude Desktop
@@ -352,6 +353,13 @@ With Relate the store is opened read-only and the engine rejects every write. Wr
 supported: the server refuses to start. `LOAD CSV` is not available, so a query cannot read files
 or network addresses.
 
+In read mode the server checks every query before sending it. A query is rejected if it has a write
+clause (`CREATE`, `INSERT`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `DROP`, `FOREACH`), an administration
+command such as `ALTER`, `GRANT` or `TERMINATE` (also after a `USE` or `CYPHER` prefix), or a call to a
+procedure whose name says it writes. The check reads the text, so a variable named like a
+clause (`set`) can be rejected; write it in backticks. The transaction rules below still apply behind
+the check.
+
 Over BOLT, the server runs every query in a read-mode transaction that is always rolled back, so the
 database itself rejects writes. ArcadeDB is an exception, see below. The rest of this section is
 about databases over BOLT, except [What is sent to the model](#what-is-sent-to-the-model).
@@ -363,7 +371,8 @@ Memgraph ignores read mode for auto-commit queries. The server uses them only fo
 
 ArcadeDB (tested: 26.10.2) does not reject writes in read mode. Changes to data are rolled back,
 but without an error, so the answer can look as if something was written. **Schema changes are
-kept**, such as indexes, constraints and new empty types.
+kept**, such as indexes, constraints and new empty types. The check before sending is what stops
+schema changes there.
 
 ### Write mode
 
@@ -373,18 +382,22 @@ Setting `GRAPH_ACCESS_MODE=write` is your decision. Know what it means:
   There is no undo.
 - If you have chosen "Always allow" for `query_cypher` in Claude Desktop, **you are not asked** before a
   write.
-- `show_result`, the Cypher editor, `get_view_query`, schema reading, expanding and selection stay
-  read-only.
+- Only `query_cypher` writes. `show_result` and the Cypher editor reject queries that write;
+  `get_view_query`, schema reading, expanding and selection stay read-only.
 - The view does not say that something was written; only the model is told what changed.
 - Use it against data you can restore.
 
 ### What read mode does not stop
 
+- The check before sending looks at procedure names after `CALL`, not at functions. A function that
+  runs Cypher, such as `apoc.cypher.runFirstColumnSingle`, is stopped only by the database's
+  read-mode transaction.
 - `LOAD CSV` only reads, but it reads from the **database server**: files in Memgraph, network
   addresses in Neo4j.
-- Procedures installed in your database may have side effects outside the transaction.
-- Neo4j administration commands that are not writes: with an administrator login, `SHOW TRANSACTIONS`
-  shows other users' query text and parameters, and `TERMINATE TRANSACTIONS` stops their queries.
+- Procedures installed in your database may have side effects outside the transaction. Those whose
+  names do not reveal it still run.
+- Neo4j administration commands that are not writes: `TERMINATE TRANSACTIONS` is rejected, also after a `USE`
+  or `CYPHER` prefix, but with an administrator login `SHOW TRANSACTIONS` still shows other users' query text and parameters.
   Neo4j Community Edition has no restricted users, so do not point the server at a shared instance there.
 
 If your database edition supports users with limited rights, connect with one that can only read.
@@ -426,6 +439,18 @@ pnpm install
 pnpm build
 ```
 
+The packages:
+
+- `normalizer`: turns database results into one graph or table shape, with no MCP dependencies; used by `server`, `core`, `ui-core` and `view`.
+- `core`: dialects, runner, limits, schema, summary and the write guard, with no MCP code; private and not published; used by `server`.
+- `server`: the published `mcp-graph-explorer` package, the MCP tools and the Bolt and Relate runners; bundles `normalizer`, `core` and the built `view` (which contains `ui-core`).
+- `ui-core`: the graph and table components, source only; private and not published, like `core`; used by `view`.
+- `view`: the MCP Apps shell around `ui-core` (React, shadcn/ui, Sigma, CodeMirror), built into one HTML file for `server`.
+
+To work on `ui-core` without a host or a database, start the fixtures page with
+`pnpm --filter @mcp-graph-explorer/ui-core dev` and open `/?fixture=graph`
+(also `table`, `value`, `empty`, `cut`; add `&theme=dark`).
+
 To run your build, use these in the [configuration](#quick-start), with absolute paths:
 
 ```json
@@ -442,15 +467,9 @@ pnpm test:integration   # needs the databases from docker compose
 pnpm --filter @mcp-graph-explorer/view dev   # the view with example data
 ```
 
-| Package | Contents |
-|---|---|
-| `packages/normalizer` | Driver results to a JSON-safe graph and table; no MCP dependencies |
-| `packages/server` | MCP server, Bolt and Relate runners, dialects, limits |
-| `packages/view` | The view, built into one HTML file (React, shadcn/ui, Sigma, CodeMirror) |
-
 ### Adding a dialect
 
-Each database has a file in [`packages/server/src/dialects/`](packages/server/src/dialects/) with its
+Each database has a file in [`packages/core/src/dialects/`](packages/core/src/dialects/) with its
 Cypher in plain text. To add or adapt one:
 
 1. Copy the file closest to your database.

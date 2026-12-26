@@ -1,7 +1,8 @@
 import neo4j from "neo4j-driver";
 import type { Session } from "neo4j-driver";
 import type { ResultInput } from "@mcp-graph-explorer/normalizer";
-import { LIMITS, type Config } from "./config.ts";
+import { LIMITS, type ConnectionConfig } from "./config.ts";
+import { guardReads } from "./write-guard.ts";
 
 export interface RunResult extends ResultInput {
   truncated: boolean;
@@ -82,13 +83,13 @@ async function withDeadline<T>(work: Promise<T>, note = ""): Promise<T> {
   }
 }
 
-export function createRunner(config: Config): QueryRunner {
+export function createRunner(config: ConnectionConfig): QueryRunner {
   const driver = neo4j.driver(config.uri, neo4j.auth.basic(config.user, config.password), {
     connectionTimeout: 10000,
     connectionAcquisitionTimeout: 15000,
     maxTransactionRetryTime: 0,
   });
-  return {
+  return guardReads({
     accessMode: config.accessMode,
     async run(cypher, params = {}, maxRows = LIMITS.maxRows, write = false) {
       const writing = write && config.accessMode === "write";
@@ -117,5 +118,5 @@ export function createRunner(config: Config): QueryRunner {
       }
     },
     close: () => driver.close(),
-  };
+  });
 }
