@@ -15,7 +15,7 @@ import type { Theme } from "./palette.ts";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-export interface ViewState { result: GraphResult; selected: Selection | null; captions: Captions }
+export interface ResultViewState { result: GraphResult; selected: Selection | null; captions: Captions }
 
 export interface ResultViewProps {
   result: GraphResult;
@@ -26,7 +26,7 @@ export interface ResultViewProps {
   onSelect?(selection: Selection | null): void;
   onCaptionsChange?(captions: Captions): void;
   /** After any change to what is shown, and once on mount. Always calls the latest handler. */
-  onViewChange?(state: ViewState): void;
+  onViewChange?(state: ResultViewState): void;
   /** Buttons at the right end of the header. */
   actions?: ReactNode;
   /** Between the header and the result, e.g. a query editor. */
@@ -51,7 +51,7 @@ export function ResultView({ result: given, theme, expandNode, onSelect, onCapti
     const { [label]: _, ...rest } = captions;
     const next = property === undefined ? rest : { ...rest, [label]: property };
     setCaptions(next);
-    onCaptionsChange?.(next); // every new answer opens a new view, which gets them from the server
+    onCaptionsChange?.(next);
   };
   const matches = useMemo(() => searchNodes(result.nodes, search), [result, search]);
   const view = pickView(result);

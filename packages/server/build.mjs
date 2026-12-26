@@ -1,4 +1,4 @@
-// Builds the published package: one bundle with the normalizer inside, plus the built view.
+// Builds the published package: one bundle with the normalizer and core inside, plus the built view.
 import { chmodSync, copyFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { build } from "esbuild";

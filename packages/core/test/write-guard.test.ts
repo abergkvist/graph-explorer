@@ -25,6 +25,10 @@ const rejects: [string, string][] = [
   ["TERMINATE TRANSACTIONS 'neo4j-transaction-1'", "(TERMINATE)"],
   ["MATCH (n) RETURN n //x\rCREATE (m)", "(CREATE)"],
   ["INSERT (n:A)", "(INSERT)"],
+  ["CALL apoc.nodes.link([], 'NEXT')", "(CALL apoc.nodes.link)"],
+  ["CALL apoc.schema.assert({}, {})", "(CALL apoc.schema.assert)"],
+  ["CALL apoc.bolt.execute('bolt://x', 'CREATE (n)', {})", "(CALL apoc.bolt.execute)"],
+  ["CALL mg.update_module_file('/m.py', 'x')", "(CALL mg.update_module_file)"],
   ["USE neo4j TERMINATE TRANSACTIONS 'neo4j-transaction-1'", "(TERMINATE)"],
   ["CYPHER 5 TERMINATE TRANSACTIONS 'neo4j-transaction-1'", "(TERMINATE)"],
   ["SHOW TRANSACTIONS YIELD transactionId AS t TERMINATE TRANSACTIONS t", "(TERMINATE)"],
@@ -79,6 +83,6 @@ describe("guardReads", () => {
     const { run, guarded } = runner("write");
     await guarded.run("CREATE (n)", {}, 10, true);
     expect(run).toHaveBeenCalledOnce();
-    await expect(guarded.run("CREATE (n)", {}, 10)).rejects.toThrow("read-only"); // show_result, editor
+    await expect(guarded.run("CREATE (n)", {}, 10)).rejects.toThrow("Only query_cypher can write"); // show_result, editor
   });
 });

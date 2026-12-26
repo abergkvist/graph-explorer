@@ -19,9 +19,11 @@ const ADMINISTRATION = new Set([
 ]);
 const WRITING_SEGMENTS = new Set([
   "create", "merge", "refactor", "periodic", "do", "atomic", "lock", "trigger", "export", "import", "export_util",
-  "import_util", "uuid", "ttl", "cypher", "write", "mutate", "drop", "delete", "set", "remove",
+  "import_util", "uuid", "ttl", "cypher", "write", "mutate", "drop", "delete", "set", "remove", "link", "assert", "execute",
+  "bolt", "systemdb", "custom",
 ]);
-const WRITING_PREFIXES = ["create", "drop", "delete", "set", "remove", "merge", "write", "mutate", "kill", "terminate"];
+const WRITING_PREFIXES = ["create", "drop", "delete", "set", "remove", "merge", "write", "mutate", "kill", "terminate",
+  "update", "add", "insert", "upsert"];
 // A word next to these is a property, label, map key, parameter or alias, not a clause.
 const NOT_AFTER = new Set([".", ":", "$", "(", ","]);
 const NOT_BEFORE = new Set([":", ".", "=", ")", ",", "]", ";"]);
@@ -29,9 +31,13 @@ const NOT_BEFORE = new Set([":", ".", "=", ")", ",", "]", ";"]);
 const WORD = /[\p{L}_][\p{L}\p{N}_]*/uy;
 const NUMBER = /\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
-const writes = (what: string) => `This connection is read-only and the query writes (${what}). It was not sent to the database.`;
-const UNCHECKABLE =
-  "This connection is read-only and the query could not be checked: it has an unterminated string, comment or quoted name. It was not sent to the database.";
+// In write mode only query_cypher may write, so "read-only" would be false there.
+const writes = (what: string, writeMode: boolean) =>
+  writeMode
+    ? `Only query_cypher can write on this connection; show_result and the editor only read, and the query writes (${what}). It was not sent to the database.`
+    : `This connection is read-only and the query writes (${what}). It was not sent to the database.`;
+const uncheckable = (writeMode: boolean) =>
+  `${writeMode ? "Only query_cypher can write on this connection, and this query" : "This connection is read-only and the query"} could not be checked: it has an unterminated string, comment or quoted name. It was not sent to the database.`;
 
 /** The tokens of a query, without whitespace and comments; undefined if something is unterminated. */
 function tokenize(cypher: string): Token[] | undefined {
@@ -93,9 +99,9 @@ const writingSegment = (segment: string) =>
   WRITING_SEGMENTS.has(segment) || WRITING_PREFIXES.some((prefix) => segment.startsWith(prefix));
 
 /** The rejection message, or undefined if the query only reads. */
-export function checkReadOnly(cypher: string): string | undefined {
+export function checkReadOnly(cypher: string, writeMode = false): string | undefined {
   const tokens = tokenize(cypher);
-  if (!tokens) return UNCHECKABLE;
+  if (!tokens) return uncheckable(writeMode);
   let statementStart = true;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!;
@@ -114,9 +120,9 @@ export function checkReadOnly(cypher: string): string | undefined {
       statementStart = true;
       continue;
     }
-    if (first && ADMINISTRATION.has(upper)) return writes(upper);
+    if (first && ADMINISTRATION.has(upper)) return writes(upper, writeMode);
     if (!isKeyword(tokens, i)) continue;
-    if (DATA_WRITES.has(upper)) return writes(upper);
+    if (DATA_WRITES.has(upper)) return writes(upper, writeMode);
     if (upper !== "CALL") continue;
     // A procedure call: a dotted name, whose segments may be quoted in backticks.
     let j = i + 1;
@@ -127,7 +133,7 @@ export function checkReadOnly(cypher: string): string | undefined {
       j += 2;
     }
     const lower = segments.map((s) => (s.kind === "name" ? s.text.slice(1, -1).replaceAll("``", "`") : s.text).toLowerCase());
-    if (lower.some(writingSegment)) return writes(`CALL ${cypher.slice(segments[0]!.start, segments.at(-1)!.end)}`);
+    if (lower.some(writingSegment)) return writes(`CALL ${cypher.slice(segments[0]!.start, segments.at(-1)!.end)}`, writeMode);
   }
   return undefined;
 }
@@ -138,7 +144,7 @@ export function guardReads(runner: QueryRunner): QueryRunner {
     accessMode: runner.accessMode,
     run(cypher, params, maxRows, write) {
       if (!(write === true && runner.accessMode === "write")) {
-        const message = checkReadOnly(cypher);
+        const message = checkReadOnly(cypher, runner.accessMode === "write");
         if (message) return Promise.reject(new Error(message));
       }
       return runner.run(cypher, params, maxRows, write);

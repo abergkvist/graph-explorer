@@ -211,9 +211,10 @@ A worked example, including a generator that produces such a brief from a publis
 
 ### Before you connect your database
 
-- The server is **read-only by default** and relies on the database to enforce it.
-- **ArcadeDB does not fully:** schema changes are kept even in read mode (tested: 26.10.2). Use it
-  only with data you can restore.
+- The server is **read-only by default**. It checks every query before sending it and relies on the
+  database to enforce read mode as well.
+- **ArcadeDB does not enforce it:** schema changes are kept even in read mode (tested: 26.10.2), so
+  there the check before sending is what stops them. Use it only with data you can restore.
 - Query results are [sent to the language model](#what-is-sent-to-the-model).
 
 ### Claude Desktop
@@ -388,6 +389,9 @@ Setting `GRAPH_ACCESS_MODE=write` is your decision. Know what it means:
 
 ### What read mode does not stop
 
+- The check before sending looks at procedure names after `CALL`, not at functions. A function that
+  runs Cypher, such as `apoc.cypher.runFirstColumnSingle`, is stopped only by the database's
+  read-mode transaction.
 - `LOAD CSV` only reads, but it reads from the **database server**: files in Memgraph, network
   addresses in Neo4j.
 - Procedures installed in your database may have side effects outside the transaction. Those whose
@@ -437,11 +441,11 @@ pnpm build
 
 The packages:
 
-- `normalizer`: turns database results into one graph or table shape; used by `core`, `ui-core` and `view`.
-- `core`: dialects, runner, limits, schema, summary and the write guard, with no MCP code; used by `server`.
-- `server`: the published `mcp-graph-explorer` package, the MCP tools; bundles `core` and the built `view`.
-- `ui-core`: the graph and table components, source only; used by `view`.
-- `view`: the MCP Apps shell around `ui-core`, built into one HTML file for `server`.
+- `normalizer`: turns database results into one graph or table shape, with no MCP dependencies; used by `server`, `core`, `ui-core` and `view`.
+- `core`: dialects, runner, limits, schema, summary and the write guard, with no MCP code; private and not published; used by `server`.
+- `server`: the published `mcp-graph-explorer` package, the MCP tools and the Bolt and Relate runners; bundles `normalizer`, `core` and the built `view` (which contains `ui-core`).
+- `ui-core`: the graph and table components, source only; private and not published, like `core`; used by `view`.
+- `view`: the MCP Apps shell around `ui-core` (React, shadcn/ui, Sigma, CodeMirror), built into one HTML file for `server`.
 
 To work on `ui-core` without a host or a database, start the fixtures page with
 `pnpm --filter @mcp-graph-explorer/ui-core dev` and open `/?fixture=graph`
@@ -463,15 +467,9 @@ pnpm test:integration   # needs the databases from docker compose
 pnpm --filter @mcp-graph-explorer/view dev   # the view with example data
 ```
 
-| Package | Contents |
-|---|---|
-| `packages/normalizer` | Driver results to a JSON-safe graph and table; no MCP dependencies |
-| `packages/server` | MCP server, Bolt and Relate runners, dialects, limits |
-| `packages/view` | The view, built into one HTML file (React, shadcn/ui, Sigma, CodeMirror) |
-
 ### Adding a dialect
 
-Each database has a file in [`packages/server/src/dialects/`](packages/server/src/dialects/) with its
+Each database has a file in [`packages/core/src/dialects/`](packages/core/src/dialects/) with its
 Cypher in plain text. To add or adapt one:
 
 1. Copy the file closest to your database.

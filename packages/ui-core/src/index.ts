@@ -20,4 +20,4 @@ export { PALETTE } from "./palette.ts";
 export type { Theme } from "./palette.ts";
 export { Fallback, Message } from "./message.tsx";
 export { ResultView } from "./result-view.tsx";
-export type { ResultViewProps, ViewState } from "./result-view.tsx";
+export type { ResultViewProps, ResultViewState } from "./result-view.tsx";
