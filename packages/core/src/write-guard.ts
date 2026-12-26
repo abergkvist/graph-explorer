@@ -1,0 +1,136 @@
+// Rejects queries that write before they are sent, in read mode. A Cypher parser would be exact, but
+// Neo4j's language support parses only Neo4j's dialect (not Memgraph's `CREATE INDEX ON :A(x)` or
+// `STORAGE MODE …`) and is a large ANTLR runtime. So this tokenizer knows strings, comments, quoted
+// names and parameters, checks keywords by their position, and rejects when in doubt.
+// The read-mode transaction stays behind it as a second layer.
+import type { QueryRunner } from "./runner.ts";
+
+type Token = { kind: "word" | "name" | "string" | "number" | "punct"; text: string; start: number; end: number };
+
+const DATA_WRITES = new Set(["CREATE", "MERGE", "SET", "DELETE", "DETACH", "REMOVE", "DROP", "FOREACH"]);
+const ADMINISTRATION = new Set([
+  "ALTER", "RENAME", "GRANT", "DENY", "REVOKE", "TERMINATE", "START", "STOP", "ANALYZE", "FREE", "STORAGE",
+  "REGISTER", "UNREGISTER", "LOCK", "UNLOCK", "RECOVER", "ENABLE", "DISABLE",
+]);
+const WRITING_SEGMENTS = new Set([
+  "create", "merge", "refactor", "periodic", "do", "atomic", "lock", "trigger", "export", "import", "export_util",
+  "import_util", "uuid", "ttl", "cypher", "write", "mutate", "drop", "delete", "set", "remove",
+]);
+const WRITING_PREFIXES = ["create", "drop", "delete", "set", "remove", "merge", "write", "mutate", "kill", "terminate"];
+// A word next to these is a property, label, map key, parameter or alias, not a clause.
+const NOT_AFTER = new Set([".", ":", "$", "(", ","]);
+const NOT_BEFORE = new Set([":", ".", "=", ")", ",", "]", ";"]);
+
+const WORD = /[\p{L}_][\p{L}\p{N}_]*/uy;
+const NUMBER = /\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+
+const writes = (what: string) => `This connection is read-only and the query writes (${what}). It was not sent to the database.`;
+const UNCHECKABLE =
+  "This connection is read-only and the query could not be checked: it has an unterminated string, comment or quoted name. It was not sent to the database.";
+
+/** The tokens of a query, without whitespace and comments; undefined if something is unterminated. */
+function tokenize(cypher: string): Token[] | undefined {
+  const tokens: Token[] = [];
+  let i = 0;
+  const match = (pattern: RegExp) => {
+    pattern.lastIndex = i;
+    return pattern.exec(cypher)?.[0];
+  };
+  while (i < cypher.length) {
+    const c = cypher[i]!;
+    const start = i;
+    if (/\s/u.test(c)) {
+      i++;
+    } else if (cypher.startsWith("//", i)) {
+      const end = cypher.indexOf("\n", i);
+      i = end < 0 ? cypher.length : end + 1;
+    } else if (cypher.startsWith("/*", i)) {
+      const end = cypher.indexOf("*/", i + 2);
+      if (end < 0) return undefined;
+      i = end + 2;
+    } else if (c === "'" || c === '"') {
+      i++;
+      while (i < cypher.length && cypher[i] !== c) i += cypher[i] === "\\" ? 2 : 1;
+      if (i >= cypher.length) return undefined;
+      i++;
+      tokens.push({ kind: "string", text: cypher.slice(start, i), start, end: i });
+    } else if (c === "`") {
+      i++;
+      for (;;) {
+        const end = cypher.indexOf("`", i);
+        if (end < 0) return undefined;
+        i = end + 1;
+        if (cypher[i] !== "`") break;
+        i++; // `` is an escaped backtick
+      }
+      tokens.push({ kind: "name", text: cypher.slice(start, i), start, end: i });
+    } else {
+      const word = match(WORD);
+      const number = word ? undefined : match(NUMBER);
+      const text = word ?? number ?? c;
+      i += text.length;
+      tokens.push({ kind: word ? "word" : number ? "number" : "punct", text, start, end: i });
+    }
+  }
+  return tokens;
+}
+
+/** Whether a word is used as a keyword here, rather than as a property, key, label or variable. */
+function isKeyword(tokens: Token[], i: number): boolean {
+  const before = tokens[i - 1];
+  const after = tokens[i + 1];
+  if (before && (NOT_AFTER.has(before.text) || (before.kind === "word" && before.text.toUpperCase() === "AS"))) return false;
+  return after !== undefined && !NOT_BEFORE.has(after.text);
+}
+
+const writingSegment = (segment: string) =>
+  WRITING_SEGMENTS.has(segment) || WRITING_PREFIXES.some((prefix) => segment.startsWith(prefix));
+
+/** The rejection message, or undefined if the query only reads. */
+export function checkReadOnly(cypher: string): string | undefined {
+  const tokens = tokenize(cypher);
+  if (!tokens) return UNCHECKABLE;
+  let statementStart = true;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    const first = statementStart;
+    statementStart = token.text === ";";
+    if (token.kind !== "word") continue;
+    const upper = token.text.toUpperCase();
+    if (first && (upper === "EXPLAIN" || upper === "PROFILE")) {
+      statementStart = true;
+      continue;
+    }
+    if (first && ADMINISTRATION.has(upper)) return writes(upper);
+    if (!isKeyword(tokens, i)) continue;
+    if (DATA_WRITES.has(upper)) return writes(upper);
+    if (upper !== "CALL") continue;
+    // A procedure call: a dotted name, whose segments may be quoted in backticks.
+    let j = i + 1;
+    const segments: Token[] = [];
+    while (tokens[j]?.kind === "word" || tokens[j]?.kind === "name") {
+      segments.push(tokens[j]!);
+      if (tokens[j + 1]?.text !== ".") break;
+      j += 2;
+    }
+    const lower = segments.map((s) => (s.kind === "name" ? s.text.slice(1, -1).replaceAll("``", "`") : s.text).toLowerCase());
+    if (lower.some(writingSegment)) return writes(`CALL ${cypher.slice(segments[0]!.start, segments.at(-1)!.end)}`);
+  }
+  return undefined;
+}
+
+/** The same runner, but a query that writes is sent only when the call asks to write and the runner may. */
+export function guardReads(runner: QueryRunner): QueryRunner {
+  return {
+    accessMode: runner.accessMode,
+    run(cypher, params, maxRows, write) {
+      if (!(write === true && runner.accessMode === "write")) {
+        const message = checkReadOnly(cypher);
+        if (message) return Promise.reject(new Error(message));
+      }
+      return runner.run(cypher, params, maxRows, write);
+    },
+    runShow: (statement) => runner.runShow(statement),
+    close: () => runner.close(),
+  };
+}

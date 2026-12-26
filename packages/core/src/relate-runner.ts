@@ -4,6 +4,7 @@ import type { Connection, Database, ParamValue } from "@relate/relate";
 import { LIMITS } from "./config.ts";
 import { createConverter, type RelateModule } from "./relate-values.ts";
 import type { QueryRunner } from "./runner.ts";
+import { guardReads } from "./write-guard.ts";
 
 // Loaded only when Relate is used: it is an optional dependency with a native library.
 async function loadRelate(): Promise<RelateModule> {
@@ -30,7 +31,8 @@ export function createRelateRunner(store: string, load: () => Promise<RelateModu
     }
   }
 
-  return {
+  // The engine rejects writes too; the guard gives the same message as for every other database.
+  return guardReads({
     accessMode: "read",
     async run(cypher, params = {}, maxRows = LIMITS.maxRows) {
       // Shared by calls that arrive together; forgotten on failure, so that the next call tries again.
@@ -62,5 +64,5 @@ export function createRelateRunner(store: string, load: () => Promise<RelateModu
     async close() {
       opened = undefined; // Relate has no close; the store is let go when the process ends
     },
-  };
+  });
 }

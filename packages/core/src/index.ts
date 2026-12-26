@@ -2,6 +2,7 @@ export * from "./config.ts";
 export * from "./dialects/index.ts";
 export * from "./runner.ts";
 export * from "./relate-runner.ts";
+export * from "./write-guard.ts";
 export * from "./limits.ts";
 export * from "./neighbors.ts";
 export * from "./query.ts";

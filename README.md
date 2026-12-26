@@ -352,6 +352,12 @@ With Relate the store is opened read-only and the engine rejects every write. Wr
 supported: the server refuses to start. `LOAD CSV` is not available, so a query cannot read files
 or network addresses.
 
+In read mode the server checks every query before sending it. A query is rejected if it has a write
+clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `DROP`, `FOREACH`), an administration command, or a
+call to a procedure whose name says it writes. The check reads the text, so a variable named like a
+clause (`set`) can be rejected; write it in backticks. The transaction rules below still apply behind
+the check.
+
 Over BOLT, the server runs every query in a read-mode transaction that is always rolled back, so the
 database itself rejects writes. ArcadeDB is an exception, see below. The rest of this section is
 about databases over BOLT, except [What is sent to the model](#what-is-sent-to-the-model).
@@ -363,7 +369,8 @@ Memgraph ignores read mode for auto-commit queries. The server uses them only fo
 
 ArcadeDB (tested: 26.10.2) does not reject writes in read mode. Changes to data are rolled back,
 but without an error, so the answer can look as if something was written. **Schema changes are
-kept**, such as indexes, constraints and new empty types.
+kept**, such as indexes, constraints and new empty types. The check before sending is what stops
+schema changes there.
 
 ### Write mode
 
@@ -373,8 +380,8 @@ Setting `GRAPH_ACCESS_MODE=write` is your decision. Know what it means:
   There is no undo.
 - If you have chosen "Always allow" for `query_cypher` in Claude Desktop, **you are not asked** before a
   write.
-- `show_result`, the Cypher editor, `get_view_query`, schema reading, expanding and selection stay
-  read-only.
+- Only `query_cypher` writes. `show_result` and the Cypher editor reject queries that write;
+  `get_view_query`, schema reading, expanding and selection stay read-only.
 - The view does not say that something was written; only the model is told what changed.
 - Use it against data you can restore.
 
@@ -382,9 +389,10 @@ Setting `GRAPH_ACCESS_MODE=write` is your decision. Know what it means:
 
 - `LOAD CSV` only reads, but it reads from the **database server**: files in Memgraph, network
   addresses in Neo4j.
-- Procedures installed in your database may have side effects outside the transaction.
-- Neo4j administration commands that are not writes: with an administrator login, `SHOW TRANSACTIONS`
-  shows other users' query text and parameters, and `TERMINATE TRANSACTIONS` stops their queries.
+- Procedures installed in your database may have side effects outside the transaction. Those whose
+  names do not reveal it still run.
+- Neo4j administration commands that are not writes: `TERMINATE TRANSACTIONS` is rejected, but with an
+  administrator login `SHOW TRANSACTIONS` still shows other users' query text and parameters.
   Neo4j Community Edition has no restricted users, so do not point the server at a shared instance there.
 
 If your database edition supports users with limited rights, connect with one that can only read.

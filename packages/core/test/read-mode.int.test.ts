@@ -1,14 +1,16 @@
 import neo4j from "neo4j-driver";
 import { afterAll, describe, expect, it } from "vitest";
+import { createRunner } from "../src/runner.ts";
 
 const targets = [
-  { name: "neo4j", uri: "bolt://localhost:7687", auth: neo4j.auth.basic("neo4j", "graphexplorer"), database: undefined, rejectsWrites: true },
-  { name: "memgraph", uri: "bolt://localhost:7688", auth: neo4j.auth.basic("", ""), database: undefined, rejectsWrites: true },
-  { name: "arcadedb", uri: "bolt://localhost:7692", auth: neo4j.auth.basic("root", "graphexplorer"), database: "graph", rejectsWrites: false },
-];
+  { name: "neo4j", uri: "bolt://localhost:7687", user: "neo4j", password: "graphexplorer", database: undefined, rejectsWrites: true },
+  { name: "memgraph", uri: "bolt://localhost:7688", user: "", password: "", database: undefined, rejectsWrites: true },
+  { name: "arcadedb", uri: "bolt://localhost:7692", user: "root", password: "graphexplorer", database: "graph", rejectsWrites: false },
+] as const;
 const COUNT = "MATCH (n:ReadModeProbe) RETURN count(n) AS c";
 
-describe.each(targets)("$name", ({ uri, auth, database, rejectsWrites }) => {
+describe.each(targets)("$name", ({ name, uri, user, password, database, rejectsWrites }) => {
+  const auth = neo4j.auth.basic(user, password);
   const driver = neo4j.driver(uri, auth);
 
   afterAll(async () => {
@@ -38,5 +40,14 @@ describe.each(targets)("$name", ({ uri, auth, database, rejectsWrites }) => {
     await tx.rollback().catch(() => {});
     await s.close();
     expect(await count()).toBe(0);
+  });
+
+  it("rejects a schema change before it reaches the database", async () => {
+    const runner = createRunner({ uri, user, password, database, dialect: name, accessMode: "read" });
+    try {
+      await expect(runner.run("CREATE INDEX probe_idx FOR (n:ReadModeProbe) ON (n.x)")).rejects.toThrow("not sent to the database");
+    } finally {
+      await runner.close();
+    }
   });
 });
