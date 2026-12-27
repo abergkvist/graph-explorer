@@ -199,7 +199,8 @@ describe("POST /api/chat", () => {
     expect(JSON.stringify(user.content)).toContain("(d:Draft)");
   });
 
-  it("tool outputs of earlier turns are dropped", async () => {
+  // Anthropic refuses an earlier thinking block whose preceding content changed.
+  it("tool outputs and thinking of earlier turns are dropped", async () => {
     const model = scripted([() => say("ok")]);
     const { port, id } = await start({ model });
     const messages = [
@@ -208,6 +209,7 @@ describe("POST /api/chat", () => {
         id: "a1",
         role: "assistant",
         parts: [
+          { type: "reasoning", text: "earlier-thinking", providerMetadata: { anthropic: { signature: "sig" } } },
           { type: "tool-query_cypher", toolCallId: "old", state: "output-available", input: { query: "MATCH (n) RETURN n" }, output: { marker: "earlier-output" } },
           { type: "text", text: "There are 3." },
         ],
@@ -217,6 +219,7 @@ describe("POST /api/chat", () => {
     await chat(port, { connectionId: id, messages });
     const prompt = JSON.stringify(model.doStreamCalls[0]!.prompt);
     expect(prompt).not.toContain("earlier-output");
+    expect(prompt).not.toContain("earlier-thinking");
     expect(prompt).toContain("There are 3.");
   });
 

@@ -33,9 +33,12 @@ export function createGraphAgent(options: {
   return { agent, capped: () => capped };
 }
 
-/** Earlier turns lose their tool calls and outputs, which chats grow by; the question gets the context. */
+/**
+ * Earlier turns lose their tool calls and outputs, which chats grow by, and their thinking: Anthropic
+ * refuses a thinking block whose preceding content changed. The question gets the context.
+ */
 function firstStep(messages: ModelMessage[], context: string | undefined): ModelMessage[] {
-  const pruned = pruneMessages({ messages, toolCalls: "all", emptyMessages: "remove" });
+  const pruned = pruneMessages({ messages, reasoning: "before-last-message", toolCalls: "all", emptyMessages: "remove" });
   const last = pruned.at(-1);
   if (!context || last?.role !== "user") return pruned;
   const content = typeof last.content === "string" ? [{ type: "text" as const, text: last.content }] : last.content;
