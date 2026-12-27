@@ -149,6 +149,8 @@ describe("studio API", () => {
     const b = (await create(port, bolt({ user: "", name: "b" }))).id;
     await query(port, a, "RETURN 1");
     await query(port, b, "RETURN 2");
+    expect((await call(port, "DELETE", "/api/history?connectionId=")).status).toBe(204);
+    expect((await call(port, "GET", `/api/history?connectionId=${a}`)).json).toHaveLength(1);
     expect((await call(port, "DELETE", `/api/history?connectionId=${a}`)).status).toBe(204);
     expect((await call(port, "GET", `/api/history?connectionId=${a}`)).json).toEqual([]);
     expect((await call(port, "GET", `/api/history?connectionId=${b}`)).json).toHaveLength(1);

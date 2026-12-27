@@ -62,7 +62,7 @@ export function SavedPanel({
     );
 
   const row = (saved: SavedQuery, showConnection: boolean) => (
-    <li key={saved.id} className="group/saved flex items-center rounded-md hover:bg-sidebar-accent focus-within:bg-sidebar-accent">
+    <li key={saved.id} className="flex items-center rounded-md hover:bg-sidebar-accent focus-within:bg-sidebar-accent">
       <button
         type="button"
         onClick={() => open(saved)}
@@ -73,7 +73,7 @@ export function SavedPanel({
       </button>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button size="icon" variant="ghost" className="size-6 shrink-0 opacity-0 group-hover/saved:opacity-100 group-focus-within/saved:opacity-100" aria-label={`Delete “${saved.name}”`} onClick={() => void remove(saved)}>
+          <Button size="icon" variant="ghost" className="size-6 shrink-0 text-muted-foreground" aria-label={`Delete “${saved.name}”`} onClick={() => void remove(saved)}>
             <X />
           </Button>
         </TooltipTrigger>

@@ -11,7 +11,6 @@ import {
   AlertDialogTitle,
   Button,
   Empty,
-  EmptyDescription,
   EmptyHeader,
   EmptyTitle,
   Input,
@@ -94,18 +93,19 @@ export function HistoryPanel({ connection, reloadKey, openTab }: { connection: C
               <li key={entry.id}>
                 <button
                   type="button"
-                  title="Click opens a new tab · Alt-click replaces the draft"
                   onClick={(event) => choose(entry, event.altKey)}
                   className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-hidden"
                 >
                   <span className="shrink-0 text-muted-foreground tabular-nums">{time(entry.ranAt)}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono">{firstLine(entry.query.answer_query)}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono" title="Click opens a new tab · Alt-click replaces the draft">
+                    {firstLine(entry.query.answer_query)}
+                  </span>
                   {entry.error !== undefined && (
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <CircleAlert className="size-3.5 shrink-0 text-destructive" aria-label={`Failed: ${entry.error}`} />
                       </TooltipTrigger>
-                      <TooltipContent className="max-w-xs break-words">{entry.error}</TooltipContent>
+                      <TooltipContent side="right" className="max-w-xs break-words">{entry.error}</TooltipContent>
                     </Tooltip>
                   )}
                 </button>

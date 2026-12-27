@@ -257,22 +257,6 @@ export function App() {
               saved={<SavedPanel connections={connections} active={active} reloadKey={savedKey} openTab={openTab} />}
             />
             <main className="flex min-w-0 flex-1 flex-col">
-              {!welcomeDismissed && (
-                <Alert className="m-3 mb-0 w-auto">
-                  <AlertTitle>This is an example graph of trains, stored with the studio.</AlertTitle>
-                  <AlertDescription>
-                    <p>Click a label to see its nodes, or add your own database.</p>
-                    <div className="mt-2 flex gap-2">
-                      <Button size="sm" onClick={() => setForm({})}>
-                        New connection
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={dismissWelcome}>
-                        Dismiss
-                      </Button>
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              )}
               <QueryTabs
                 state={tabs}
                 dispatch={apply}
@@ -286,6 +270,24 @@ export function App() {
                 onClose={(id) => apply({ type: "close", id })}
                 onRan={ran}
                 onSaved={() => setSavedKey((n) => n + 1)}
+                banner={
+                  !welcomeDismissed && (
+                    <Alert className="m-3 mb-0 w-auto">
+                      <AlertTitle>This is an example graph of trains, stored with the studio.</AlertTitle>
+                      <AlertDescription>
+                        <p>Click a label to see its nodes, or add your own database.</p>
+                        <div className="mt-2 flex gap-2">
+                          <Button size="sm" onClick={() => setForm({})}>
+                            New connection
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={dismissWelcome}>
+                            Dismiss
+                          </Button>
+                        </div>
+                      </AlertDescription>
+                    </Alert>
+                  )
+                }
               />
             </main>
           </div>

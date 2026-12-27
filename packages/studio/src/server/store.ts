@@ -12,7 +12,7 @@ export interface Store {
   /** Newest first. */
   history(connectionId?: string): HistoryEntry[];
   addHistory(entry: Omit<HistoryEntry, "id">): void;
-  /** One connection's runs, or all of them. */
+  /** One connection's runs, or all of them when no id is given (an empty id clears nothing). */
   clearHistory(connectionId?: string): void;
   saved(): SavedQuery[];
   saveQuery(query: Omit<SavedQuery, "id">): SavedQuery;
@@ -81,7 +81,7 @@ export function openStore(dir: string, seed: ConnectionSettings[]): Store {
       flush();
     },
     clearHistory(connectionId) {
-      data.history = connectionId ? data.history.filter((h) => h.connectionId !== connectionId) : [];
+      data.history = connectionId !== undefined ? data.history.filter((h) => h.connectionId !== connectionId) : [];
       flush();
     },
     saved: () => data.saved,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PenLine, Plus, X } from "lucide-react";
 import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
 import { Button, Kbd, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, TooltipContent, TooltipTrigger, type Theme } from "@mcp-graph-explorer/ui-core";
@@ -29,6 +29,7 @@ export function QueryTabs({
   onClose,
   onRan,
   onSaved,
+  banner,
 }: {
   state: TabsState;
   dispatch(action: TabAction): void;
@@ -46,6 +47,8 @@ export function QueryTabs({
   onRan(connectionId: string, query: ViewQuery): void;
   /** After a query was saved from a tab. */
   onSaved(): void;
+  /** Shown between the tab strip and the editor, e.g. the welcome. */
+  banner?: ReactNode;
 }) {
   // Results live only here: a reload starts without them.
   const [results, setResults] = useState<Map<string, ShownResult[]>>(() => new Map());
@@ -154,6 +157,7 @@ export function QueryTabs({
         </Tooltip>
       </div>
       <TabsContent value={active.id} className="flex min-h-0 flex-1 flex-col">
+        {banner}
         {/* Only the active tab is mounted, which keeps the number of graph canvases (WebGL contexts) low. */}
         <QueryTab
           key={active.id}
