@@ -7,7 +7,7 @@ import type { DialectAdapter } from "./types.ts";
 export type * from "./types.ts";
 
 /** The values of GRAPH_DIALECT. The first one is the default. */
-export const relatedb: DialectAdapter = { ...neo4j, name: "relatedb" };
+export const relatedb: DialectAdapter = { ...neo4j, name: "relatedb", plans: "none" };
 export const dialects: Record<string, DialectAdapter> = { neo4j, memgraph, arcadedb, relatedb };
 
 export function adapterFor(name: string): DialectAdapter {

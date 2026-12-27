@@ -33,13 +33,14 @@ function cutNote(got: GraphResult, view: GraphResult, wrote: boolean): string | 
   return `${first}\n${second}`;
 }
 
-/** Runs one query and returns its data as JSON for the model. Writes if the server is in write mode. */
+/** Runs one query and returns its data as JSON for the model. Writes if the server is in write mode, unless options.write is false. */
 export async function queryData(
   runner: QueryRunner,
   adapter: DialectAdapter,
   { query, params = {} }: { query: string; params?: Record<string, unknown> },
+  options: { write?: boolean } = {},
 ): Promise<string> {
-  const run = await runner.run(query, params, LIMITS.maxRows, runner.accessMode === "write");
+  const run = await runner.run(query, params, LIMITS.maxRows, (options.write ?? true) && runner.accessMode === "write");
   try {
     const graph = toGraph(run, adapter);
     const got = applyLimits(graph, LIMITS.query);

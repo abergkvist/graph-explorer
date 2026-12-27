@@ -4,6 +4,7 @@ import type { DialectAdapter } from "./types.ts";
 
 export const relate: DialectAdapter = {
   name: "relate",
+  plans: "none",
   idExpr: (v) => `elementId(${v})`,
   toIdParam: (id) => id || undefined,
   readSchema: (runner) => readGeneric(runner, { listsNames: true, readMarks: showMarks }),

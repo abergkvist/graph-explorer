@@ -6,6 +6,7 @@ export * from "./write-guard.ts";
 export * from "./limits.ts";
 export * from "./neighbors.ts";
 export * from "./query.ts";
+export * from "./explain.ts";
 export * from "./schema.ts";
 export * from "./summary.ts";
 export * from "./ontology.ts";

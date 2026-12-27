@@ -57,6 +57,7 @@ async function readSchema(runner: QueryRunner): Promise<SchemaData> {
 
 export const neo4j: DialectAdapter = {
   name: "neo4j",
+  plans: "summary",
   idExpr: (v) => `elementId(${v})`,
   toIdParam: (id) => id || undefined,
   readSchema,

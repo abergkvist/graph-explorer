@@ -1,5 +1,7 @@
 import neo4j from "neo4j-driver";
 import { afterAll, describe, expect, it } from "vitest";
+import { adapterFor } from "../src/dialects/index.ts";
+import { explainQuery } from "../src/explain.ts";
 import { createRunner } from "../src/runner.ts";
 
 const targets = [
@@ -46,6 +48,16 @@ describe.each(targets)("$name", ({ name, uri, user, password, database, rejectsW
     const runner = createRunner({ uri, user, password, database, dialect: name, accessMode: "read" });
     try {
       await expect(runner.run("CREATE INDEX probe_idx FOR (n:ReadModeProbe) ON (n.x)")).rejects.toThrow("not sent to the database");
+    } finally {
+      await runner.close();
+    }
+  });
+
+  it(`${name}: explainQuery returns a plan for MATCH (n) RETURN n LIMIT 1`, async () => {
+    const runner = createRunner({ uri, user, password, database, dialect: name, accessMode: "read" });
+    try {
+      const plan = await explainQuery(runner, adapterFor(name), { query: "MATCH (n) RETURN n LIMIT 1" });
+      expect(plan.length).toBeGreaterThan(0);
     } finally {
       await runner.close();
     }
