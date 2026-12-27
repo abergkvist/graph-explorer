@@ -53,6 +53,16 @@ async function getJson(url: string, init: RequestInit, refused?: string): Promis
   return response.json();
 }
 
+/** Throws ApiFailure AI_NOT_CONFIGURED when Ollama does not answer, so the chat fails before it streams. */
+export async function probeOllama(baseUrl?: string): Promise<void> {
+  const base = trimSlash(baseUrl || DEFAULT_OLLAMA_URL);
+  try {
+    await getJson(`${base}/api/tags`, {});
+  } catch {
+    throw new ApiFailure("AI_NOT_CONFIGURED", `Ollama is not reachable at ${base}. Start it or change the URL in the AI settings.`);
+  }
+}
+
 const OPENAI_CHAT = /^(gpt-|o\d|chatgpt-)/;
 
 /** Throws an Error whose text is safe to show: it never contains the key or a provider body. */

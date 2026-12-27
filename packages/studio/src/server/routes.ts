@@ -11,7 +11,7 @@ import { z } from "zod";
 import type { Connections } from "./connections.ts";
 import type { AiState, KeyPlace } from "../api.ts";
 import { createGraphAgent } from "./agent/agent.ts";
-import { type ModelFactory, findKey, KEY_ENV, keyId, listModels, PROVIDER_NAME, type KeyedProvider } from "./agent/providers.ts";
+import { type ModelFactory, findKey, KEY_ENV, keyId, listModels, probeOllama, PROVIDER_NAME, type KeyedProvider } from "./agent/providers.ts";
 import { ApiFailure, type Route, type StreamRoute } from "./http.ts";
 import type { Secrets } from "./secrets.ts";
 import type { Store } from "./store.ts";
@@ -127,6 +127,7 @@ function chatRoute(connections: Connections, store: Store, { secrets, makeModel,
       const { runner, adapter, settings } = await connections.use(connectionId);
       const ai = store.ai();
       if (!ai) throw new ApiFailure("AI_NOT_CONFIGURED", "Choose a provider and a model in the AI settings.");
+      if (ai.provider === "ollama") await probeOllama(ai.baseUrl);
       const model = await makeModel(ai);
       const key = ai.provider === "ollama" ? undefined : await findKey(ai.provider, secrets, env);
       const onError = (error: unknown) => safeError(error, ai.provider, key);

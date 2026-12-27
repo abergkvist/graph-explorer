@@ -43,10 +43,12 @@ function scripted(steps: (() => Step)[]) {
 let dir: string;
 let server: Server | undefined;
 let seen: string[];
+let closed: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "studio-agent-"));
   seen = [];
+  closed = vi.fn(async () => {});
   callIds = 0;
 });
 afterEach(async () => {
@@ -75,7 +77,7 @@ async function start(options: { model?: MockLanguageModelV4; ai?: AiSettings | n
         return { keys: ["a"], rows: [[1]], truncated: false };
       },
       runShow: async () => ({ keys: [], rows: [], truncated: false }),
-      close: async () => {},
+      close: closed,
     };
     return guardReads(inner);
   });
@@ -157,6 +159,14 @@ describe("POST /api/chat", () => {
     expect(seen.some((q) => q.includes("CREATE"))).toBe(false);
   });
 
+  it("on a write connection PROFILE cannot write", async () => {
+    const model = scripted([() => callTool("explain_query", { query: "CREATE (n)", profile: true }), () => say("done")]);
+    const { port, id } = await start({ model, accessMode: "write" });
+    const { chunks } = await chat(port, question(id));
+    expect(outputs(chunks)[0].error).toMatch(/It was not sent to the database/);
+    expect(seen.some((q) => q.includes("CREATE"))).toBe(false);
+  });
+
   it("a write the agent suggests is not run", async () => {
     const model = scripted([() => callTool("suggest_query", { answer_query: "MERGE (n:X)" }), () => say("Run it from a tab.")]);
     const { port, id } = await start({ model, accessMode: "write" });
@@ -208,6 +218,7 @@ describe("POST /api/chat", () => {
     await vi.waitFor(() => expect(aborted).toBe(true));
     expect(model.doStreamCalls).toHaveLength(2);
     expect(seen.filter((q) => q.includes("(m)"))).toEqual([]);
+    expect(closed).not.toHaveBeenCalled(); // the runner belongs to the connection
   });
 
   it("no settings answers AI_NOT_CONFIGURED", async () => {
@@ -215,6 +226,13 @@ describe("POST /api/chat", () => {
     const { status, text } = await chat(port, question(id));
     expect(status).toBe(409);
     expect(JSON.parse(text).error.code).toBe("AI_NOT_CONFIGURED");
+  });
+
+  it("a stopped Ollama answers AI_NOT_CONFIGURED", async () => {
+    const { port, id } = await start({ ai: { provider: "ollama", model: "llama", baseUrl: "http://127.0.0.1:9", maxToolCalls: 20 } });
+    const { status, text } = await chat(port, question(id));
+    expect(status).toBe(409);
+    expect(JSON.parse(text).error).toMatchObject({ code: "AI_NOT_CONFIGURED", message: expect.stringContaining("http://127.0.0.1:9") });
   });
 
   it("a provider error does not echo the key", async () => {
