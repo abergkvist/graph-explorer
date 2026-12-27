@@ -36,6 +36,10 @@ export function openStore(dir: string, seed: ConnectionSettings[]): Store {
   } else {
     try {
       const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Data>;
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
+      for (const key of ["connections", "history", "saved"] as const) {
+        if (parsed[key] !== undefined && !Array.isArray(parsed[key])) throw new Error(`"${key}" is not an array`);
+      }
       data = { version: 1, connections: parsed.connections ?? [], history: parsed.history ?? [], saved: parsed.saved ?? [] };
     } catch (e) {
       // Never overwrite a file we could not read: it may be the user's only copy.

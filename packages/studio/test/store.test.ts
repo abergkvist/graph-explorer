@@ -40,6 +40,16 @@ describe("studio.json store", () => {
     expect(await readFile(file, "utf8")).toBe("{oops");
   });
 
+  it("refuses valid JSON of the wrong shape and leaves it alone", async () => {
+    for (const content of ["[]", "42", "null", '{"connections":"oops"}']) {
+      const dir = await tmp();
+      const file = join(dir, "studio.json");
+      await writeFile(file, content);
+      expect(() => openStore(dir, [example])).toThrow(file);
+      expect(await readFile(file, "utf8")).toBe(content);
+    }
+  });
+
   it("keeps the newest 200 history entries", async () => {
     const store = openStore(await tmp(), []);
     for (let i = 0; i < 205; i++) store.addHistory({ connectionId: "c", query, ranAt: String(i) });
