@@ -39,7 +39,7 @@ import {
 import type { AiState, ChatContext, Connection, SuggestedQuery } from "../../api.ts";
 import type { OpenTab } from "../App.tsx";
 import { ApiCallError, chatFetch, token } from "../api.ts";
-import { chips, outputError, toolName, withoutChip, type ChipKey, type ToolPart } from "../chat.ts";
+import { chips, fallbackQuery, outputError, toolName, withoutChip, type ChipKey, type ToolPart } from "../chat.ts";
 import { isWrite } from "./connection-bar.tsx";
 import { ToolStep } from "./tool-step.tsx";
 
@@ -81,12 +81,12 @@ export function stopAnswer(session: ChatSession): void {
 const SUGGESTIONS = ["What is in this graph?", "Which nodes have the most relationships?", "Explain the query in my editor"];
 const textOf = (message: UIMessage) => message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 
-function SuggestedQueryBlock({ suggestion, connection, replaceable, openTab }: { suggestion: SuggestedQuery; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
+function SuggestedQueryBlock({ suggestion, title, connection, replaceable, openTab }: { suggestion: SuggestedQuery; title?: string; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
   const { query, summary, writes } = suggestion;
   const open = () => openTab({ connectionId: connection.id, draft: query.answer_query, title: "Assistant", run: !writes });
   return (
     <div className="grid gap-2">
-      <CodeBlockView code={query.answer_query} language="cypher" title={writes ? "Suggested change" : "Suggested query"} />
+      <CodeBlockView code={query.answer_query} language="cypher" title={title ?? (writes ? "Suggested change" : "Suggested query")} />
       {writes ? (
         <p className="flex gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert className="size-3.5 shrink-0 translate-y-px" />
@@ -95,7 +95,7 @@ function SuggestedQueryBlock({ suggestion, connection, replaceable, openTab }: {
             {!isWrite(connection) && " This connection is read-only, so it will be refused until you allow writes."}
           </span>
         </p>
-      ) : (
+      ) : suggestion.summary && (
         // The summary has one fact per line.
         <p className="text-xs whitespace-pre-line text-muted-foreground">{summary}</p>
       )}
@@ -137,6 +137,11 @@ function Answer({ message, streaming, ended, connection, replaceable, openTab }:
     }
   });
   flush();
+  // Only a finished answer: the query the assistant ran last stands in for a suggestion it did not make.
+  const fallback = streaming ? undefined : fallbackQuery(message.parts.filter(isToolUIPart) as ToolPart[]);
+  if (fallback) {
+    blocks.push(<SuggestedQueryBlock key="fallback" suggestion={{ query: fallback, summary: "", writes: false }} title="Last query the assistant ran" connection={connection} replaceable={replaceable} openTab={openTab} />);
+  }
   return <>{blocks}</>;
 }
 

@@ -382,6 +382,7 @@ AI Elements are the "base" patterns at https://ui.shadcn.com/docs/ai-elements. E
 | A provider error | above the prompt | `alert` destructive | The streamed error text, verbatim (the server masks the key) · Button "Retry" sends the last question again |
 | A failed tool call | in the thread | Tool, error state | Title from the table below; open, the database's message |
 | A suggested read | in the thread | Code Block | Title "Suggested query" · the `summary` under it · "Open in new tab", "Replace draft" |
+| No suggestion, a query ran | in the thread, below a finished answer | Code Block | Title "Last query the assistant ran" · "Open in new tab" (runs it), "Replace draft". Shown only when the answer has no suggested query and a `query_cypher` call worked; the last one that worked. Nothing runs again in the panel |
 | A suggested write | in the thread | Code Block | Title "Suggested change" · `TriangleAlert` + "Not run: this query changes data. Open it in a tab to run it." · "Open in new tab" only, which opens without running, whatever the connection. On a read connection the note adds "This connection is read-only, so it will be refused until you allow writes." |
 | Write connection | under the panel header | plain text, `text-xs text-muted-foreground` | "The assistant only reads. It suggests changes; you run them." |
 

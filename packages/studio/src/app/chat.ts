@@ -1,3 +1,4 @@
+import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
 import type { ChatContext } from "../api.ts";
 
 /** What the active tab shows: its draft, the editor's selection and its last query error. */
@@ -79,4 +80,16 @@ export function stepOf(part: ToolPart, ended = false): { state: StepState; title
   const state: StepState =
     part.state === "output-available" ? (outputError(part.output) === undefined ? "done" : "failed") : part.state === "output-error" || part.state === "output-denied" || ended ? "failed" : "running";
   return { state, title: (TITLES[toolName(part)] ?? generic)(part)[state] };
+}
+
+/**
+ * Small models often answer without calling suggest_query. Then the last query_cypher that worked
+ * is offered instead. Nothing is offered when the agent suggested a query itself.
+ */
+export function fallbackQuery(parts: ToolPart[]): ViewQuery | undefined {
+  if (parts.some((part) => toolName(part) === "suggest_query")) return undefined;
+  const worked = parts.findLast((part) => toolName(part) === "query_cypher" && part.state === "output-available" && outputError(part.output) === undefined);
+  const input = worked?.input as { query?: unknown; params?: Record<string, unknown> } | undefined;
+  if (typeof input?.query !== "string") return undefined;
+  return { answer_query: input.query, ...(input.params ? { params: input.params } : {}) };
 }

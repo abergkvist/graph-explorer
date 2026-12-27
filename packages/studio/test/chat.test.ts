@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chips, contextFor, stepOf, withoutChip } from "../src/app/chat.ts";
+import { chips, contextFor, fallbackQuery, stepOf, withoutChip } from "../src/app/chat.ts";
 
 const tab = { title: "Query 1", draft: "MATCH (s:Station)\nRETURN s", selection: "RETURN s", error: "Unknown function" };
 const node = { id: "4", labels: ["Station"], caption: "Odenplan", color: "#3b6fd4" };
@@ -43,5 +43,25 @@ describe("tool steps", () => {
     const part = { type: "tool-get_ontology", state: "output-available", input: {}, output: { ontology: {} } };
     expect(stepOf(part).title).toBe("Read the ontology");
     expect(stepOf({ ...part, output: { error: "too big" } })).toEqual({ state: "failed", title: "Could not read the ontology" });
+  });
+});
+
+describe("fallbackQuery", () => {
+  const ran = (query: string, output: unknown = { nodes: [] }) => ({ type: "tool-query_cypher", state: "output-available", input: { query }, output });
+
+  it("is the last query_cypher that worked", () => {
+    expect(fallbackQuery([ran("MATCH (a) RETURN a"), ran("MATCH (b) RETURN b")])).toEqual({ answer_query: "MATCH (b) RETURN b" });
+  });
+
+  it("skips failed queries", () => {
+    expect(fallbackQuery([ran("MATCH (a) RETURN a"), ran("MATCH (b", { error: "Syntax error" })])).toEqual({ answer_query: "MATCH (a) RETURN a" });
+  });
+
+  it("is undefined when the agent suggested a query", () => {
+    expect(fallbackQuery([ran("MATCH (a) RETURN a"), { type: "tool-suggest_query", state: "output-available" }])).toBeUndefined();
+  });
+
+  it("is undefined without a successful query", () => {
+    expect(fallbackQuery([ran("MATCH (b", { error: "Syntax error" }), { type: "tool-get_schema", state: "output-available" }])).toBeUndefined();
   });
 });

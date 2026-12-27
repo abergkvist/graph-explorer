@@ -405,7 +405,7 @@ a stored key the studio uses the environment variable, read when it starts.
 With Ollama, the model must be able to call tools. `ollama show <model>` lists `tools` under
 Capabilities, and the settings warn about a model that cannot. Llama 3.1 and later, Qwen 3, Mistral
 Small 3 and Gemma 4 can, for example. Small local models often answer in text without handing you a
-query, so the suggested query may be missing.
+query. The panel then shows the last query the assistant ran.
 
 The assistant stops after the number of tool calls set in the settings (default 20, 1 to 50) and says
 so. When the model asks for several tools at once in its last step, they all run, so a question can
