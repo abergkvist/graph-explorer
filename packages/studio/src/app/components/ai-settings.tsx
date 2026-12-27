@@ -136,7 +136,7 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [modelsError, setModelsError] = useState<string>();
   const [loading, setLoading] = useState(false);
-  // Bumped when the Ollama address loses focus.
+  // Bumped when the Ollama address or the key field loses focus.
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -144,12 +144,14 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
   const clearUnlisted = useRef(false);
   const baseUrlRef = useRef(baseUrl);
   baseUrlRef.current = baseUrl;
+  const keyRef = useRef(key);
+  keyRef.current = key;
 
   useEffect(() => {
     let current = true;
     setLoading(true);
     setModelsError(undefined);
-    listModels(provider, provider === "ollama" ? baseUrlRef.current.trim() || undefined : undefined)
+    listModels(provider, provider === "ollama" ? baseUrlRef.current.trim() || undefined : undefined, provider !== "ollama" ? keyRef.current.trim() || undefined : undefined)
       .then(
         (result) => ({ models: result.models, error: result.error }),
         (e: unknown) => ({ models: [] as ModelInfo[], error: e instanceof Error ? e.message : String(e) }),
@@ -272,6 +274,7 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
               value={key}
               placeholder={place === "none" ? "Paste a key" : "Paste a new key"}
               onChange={(e) => setKey(e.target.value)}
+              onBlur={() => key.trim() && setReload((n) => n + 1)}
             />
             <FieldDescription>
               {keyLine(place, info.keyEnv)}{" "}

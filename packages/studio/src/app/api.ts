@@ -107,5 +107,8 @@ export const aiState = () => send<AiState>("GET", "/api/ai");
 export const saveAi = (settings: AiSettings, options: { key?: string; remember?: boolean } = {}) =>
   send<AiState>("PUT", "/api/ai", { settings, key: options.key, remember: options.remember ?? false });
 export const forgetKey = (provider: "anthropic" | "openai") => send<void>("DELETE", `/api/ai/key/${provider}`);
-export const listModels = (provider: AiSettings["provider"], baseUrl?: string) =>
-  send<{ models: ModelInfo[]; error?: string }>("GET", `/api/ai/models?provider=${provider}${baseUrl ? `&baseUrl=${encodeURIComponent(baseUrl)}` : ""}`);
+/** A typed key goes in the body of a POST, never in a URL. */
+export const listModels = (provider: AiSettings["provider"], baseUrl?: string, key?: string) =>
+  key
+    ? send<{ models: ModelInfo[]; error?: string }>("POST", "/api/ai/models", { provider, baseUrl, key })
+    : send<{ models: ModelInfo[]; error?: string }>("GET", `/api/ai/models?provider=${provider}${baseUrl ? `&baseUrl=${encodeURIComponent(baseUrl)}` : ""}`);

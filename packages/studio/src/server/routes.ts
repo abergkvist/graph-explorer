@@ -73,6 +73,7 @@ const CHAT_MAX_BODY = 4 * 1024 * 1024; // chats grow
 const CHAT_TIMEOUT_MS = 180_000;
 const keyedProvider = z.enum(["anthropic", "openai"]);
 const modelsQuery = z.object({ provider: z.enum(["anthropic", "openai", "ollama"]), baseUrl: z.string().optional() });
+const modelsBody = modelsQuery.extend({ key: z.string().optional() });
 const expandBody = z.object({ nodeId: z.string() });
 const savedBody = z.object({ name: z.string().min(1), query: viewQuery, connectionId: z.string().optional() });
 
@@ -170,6 +171,16 @@ function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[]
     keys: { anthropic: await place("anthropic"), openai: await place("openai") },
   });
 
+  const models = async (provider: z.infer<typeof modelsQuery>["provider"], baseUrl?: string, candidate?: string) => {
+    const key = provider === "ollama" ? undefined : candidate || (await findKey(provider, secrets, env));
+    try {
+      return { models: await listModels({ provider, baseUrl: baseUrl || undefined }, key) };
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      return { models: [], error: key ? text.replaceAll(key, "***") : text };
+    }
+  };
+
   return [
     { method: "GET", path: "/api/ai", handle: state },
     {
@@ -195,13 +206,16 @@ function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[]
       path: "/api/ai/models",
       handle: async ({ query }) => {
         const { provider, baseUrl } = modelsQuery.parse({ provider: query.get("provider"), baseUrl: query.get("baseUrl") ?? undefined });
-        const key = provider === "ollama" ? undefined : await findKey(provider, secrets, env);
-        try {
-          return { models: await listModels({ provider, baseUrl: baseUrl || undefined }, key) };
-        } catch (error) {
-          const text = error instanceof Error ? error.message : String(error);
-          return { models: [], error: key ? text.replaceAll(key, "***") : text };
-        }
+        return models(provider, baseUrl);
+      },
+    },
+    {
+      // A key typed in the dialog and not saved yet; it is used for this call only, so it stays out of the URL.
+      method: "POST",
+      path: "/api/ai/models",
+      handle: async ({ body }) => {
+        const { provider, baseUrl, key } = modelsBody.parse(body);
+        return models(provider, baseUrl, key?.trim());
       },
     },
   ];

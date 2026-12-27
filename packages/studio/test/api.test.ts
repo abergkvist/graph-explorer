@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { guardReads, type QueryRunner, type RunResult } from "@mcp-graph-explorer/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionSettings } from "../src/api.ts";
 import { createConnections } from "../src/server/connections.ts";
 import { createHttpServer } from "../src/server/http.ts";
@@ -107,6 +107,26 @@ describe("AI settings API", () => {
     expect(res.status).toBe(200);
     expect(res.json.models).toEqual([]);
     expect(res.json.error).toBeTruthy();
+  });
+
+  it("POST /api/ai/models with a candidate key does not store it", async () => {
+    const port = await start();
+    const real = globalThis.fetch;
+    // The provider answers 401 and echoes the key, as a careless upstream might.
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input).startsWith("https://api.anthropic.com") ? Promise.reject(new Error("bad key sk-candidate-secret")) : real(input, init),
+    );
+    try {
+      const res = await call(port, "POST", "/api/ai/models", { provider: "anthropic", key: " sk-candidate-secret\n" });
+      expect(res.status).toBe(200);
+      expect(res.json.models).toEqual([]);
+      expect(res.json.error).toBeTruthy();
+      const get = await call(port, "GET", "/api/ai");
+      expect(get.json.keys.anthropic).toBe("none");
+      for (const text of [res.text, get.text, readFileSync(join(dir, "studio.json"), "utf8")]) expect(text).not.toContain("sk-candidate-secret");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
