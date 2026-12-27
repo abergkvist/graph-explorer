@@ -7,7 +7,8 @@ database to install, no Docker, no settings.
 The model writes Cypher, and the server runs it. The answer is shown as a graph, a table or a single
 value in an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) view.
 
-It also [works with other graph databases](#other-databases-over-bolt) over BOLT.
+It also [works with other graph databases](#other-databases-over-bolt) over BOLT, and has a local
+[studio](#studio) for querying them without an MCP client.
 
 ![A question about an earlier, smaller example network answered as a graph, then explored with node properties, Cypher, a geographic layout and search](https://raw.githubusercontent.com/abergkvist/mcp-graph-explorer/main/docs/demo.gif)
 
@@ -342,6 +343,37 @@ Use the Neo4j configuration above with `"GRAPH_PASSWORD": "graphexplorer"`. Stop
 | Memgraph | `"GRAPH_URI": "bolt://localhost:7688"`, `"GRAPH_DIALECT": "memgraph"`, no user or password |
 | ArcadeDB | `"GRAPH_URI": "bolt://localhost:7692"`, `"GRAPH_USER": "root"`, `"GRAPH_PASSWORD": "graphexplorer"`, `"GRAPH_DATABASE": "graph"`, `"GRAPH_DIALECT": "arcadedb"` |
 
+## Studio
+
+The studio is a local web app for working with your databases without an MCP client: several
+named connections, query tabs, history, saved queries, results side by side and a schema browser.
+It uses the same view, limits and read-only check as the MCP server.
+
+```bash
+npx mcp-graph-explorer studio [--port 7400] [--no-open]
+```
+
+It listens on `http://127.0.0.1:7400/` and opens the browser (not with `--no-open`). The first start
+adds the example graph as the connection "Example: trains". Connections, history and saved queries
+are kept in `studio.json`, in `~/Library/Application Support/mcp-graph-explorer/` on macOS,
+`%APPDATA%\mcp-graph-explorer\` on Windows and `$XDG_CONFIG_HOME/mcp-graph-explorer/` (default
+`~/.config/`) on Linux. Set `GRAPH_EXPLORER_STUDIO_DIR` to use another directory. Passwords are not
+in that file, see [Security](#studio-1).
+
+| macOS | Windows, Linux | Does |
+|---|---|---|
+| ⌘↵ | Ctrl+Enter | Run the draft (in the editor) |
+| ⇧⌘↵ | Shift+Ctrl+Enter | Run the selection, or the draft if nothing is selected |
+| ⌥N | Alt+N | New tab on the active connection, focus in its editor |
+| ⌥W | Alt+W | Close the active tab |
+| ⌃1 … ⌃9 | Alt+1 … Alt+9 | Go to tab 1–9, focus in its editor |
+| ⌥K | Alt+K | Open the palette: connections, open tabs, actions |
+| ⌘B | Ctrl+B | Show or hide the sidebar |
+| Esc | Esc | Close a popover, dialog or the palette |
+
+On macOS the tabs are ⌃1–9, not ⌥1–9, because Option+digit types `@ $ | [ ] { }` on Swedish and
+German layouts, which Cypher needs. The ⌨ button in the studio shows the list for your platform.
+
 ## Security
 
 ### Read-only by default
@@ -362,7 +394,8 @@ the check.
 
 Over BOLT, the server runs every query in a read-mode transaction that is always rolled back, so the
 database itself rejects writes. ArcadeDB is an exception, see below. The rest of this section is
-about databases over BOLT, except [What is sent to the model](#what-is-sent-to-the-model).
+about databases over BOLT, except [What is sent to the model](#what-is-sent-to-the-model) and
+[Studio](#studio-1).
 
 Memgraph ignores read mode for auto-commit queries. The server uses them only for two fixed statements,
 `SHOW INDEX INFO` and `SHOW CONSTRAINT INFO`, which Memgraph refuses inside a transaction.
@@ -412,6 +445,20 @@ or relationship with its properties, and your own query with its parameters, in 
 (long values are cut). The complete graph of a shown result is part of the tool result, which the
 client may keep with the conversation (Claude Desktop does).
 
+### Studio
+
+- The studio listens on **127.0.0.1 only**. Every request must have the `Host` `127.0.0.1:<port>`
+  or `localhost:<port>`, and every API call the random token of this session, which is in the served
+  page, and no `Origin` but the studio's own. A web page that you open elsewhere, or one whose name
+  resolves to 127.0.0.1, gets 403.
+- **Passwords never reach the browser** and are never written to `studio.json`. They stay in the
+  studio process, and in the OS keychain only if you tick "Remember in keychain" (through the
+  optional `@napi-rs/keyring`). Otherwise the studio asks for them again after a restart.
+- Every connection is **read-only** unless you turn on "Allow writes on this connection". Then
+  queries from the editor are committed, and the studio shows it with a red frame, a red Run button
+  and a "Write mode" badge. Relate connections are always read-only. Read connections use the same
+  check before sending as the MCP server.
+
 ## Limits
 
 At most 1,000 rows, 500 nodes and 2,000 relationships per result, a 30 second query timeout, and a
@@ -446,10 +493,16 @@ The packages:
 - `server`: the published `mcp-graph-explorer` package, the MCP tools and the Bolt and Relate runners; bundles `normalizer`, `core` and the built `view` (which contains `ui-core`).
 - `ui-core`: the graph and table components, source only; private and not published, like `core`; used by `view`.
 - `view`: the MCP Apps shell around `ui-core` (React, shadcn/ui, Sigma, CodeMirror), built into one HTML file for `server`.
+- `studio`: the studio's local HTTP server on top of `core`, and its app around `ui-core`, built into one HTML file; private, bundled into `server`, which starts it with `studio`.
 
 To work on `ui-core` without a host or a database, start the fixtures page with
 `pnpm --filter @mcp-graph-explorer/ui-core dev` and open `/?fixture=graph`
 (also `table`, `value`, `empty`, `cut`; add `&theme=dark`).
+
+To work on the studio, `pnpm --filter @mcp-graph-explorer/studio dev` rebuilds the app on every
+change. Start the built server with `node packages/server/dist/index.js studio`. It serves its own
+copy of the app, so after a change run `pnpm --filter mcp-graph-explorer build` and reload the
+page; restart the server only after changing the studio's server code.
 
 To run your build, use these in the [configuration](#quick-start), with absolute paths:
 

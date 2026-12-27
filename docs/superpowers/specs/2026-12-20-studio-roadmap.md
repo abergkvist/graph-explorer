@@ -37,9 +37,19 @@ the studio to what fits in the panel. Share components, not apps.
   pass. Add component tests or Storybook-style fixtures for `ui-core` so it can be developed in isolation.
 
 ## Phase 2 – Studio: local app without AI
-Local HTTP server on 127.0.0.1 on top of `core`; connection manager, query tabs, history, saved queries, results
-side by side, keyboard shortcuts, schema browser; passwords in the server process or OS keychain; small typed HTTP
-API protected by a per-session token and a Host header check.
+- `npx mcp-graph-explorer studio [--port 7474]` (or a separate bin, so propose the cleanest option) starts a local HTTP server on 127.0.0.1 only, serves the studio and opens the browser.
+- The studio server uses `packages/core`. No duplicated dialect, limit or read-only logic.
+- Studio features beyond the MCP view:
+  - Connection manager: several named connections (URI, user, dialect), quick switching, clear display of the active connection and its access mode
+  - Query tabs, query history, saved queries (stored locally, e.g. in a file under the user's config dir)
+  - Several results side by side or in tabs
+  - Keyboard shortcuts (run, run selection, new tab, switch connection)
+  - Schema browser (labels, relationship types, properties) per connection
+- Passwords are never stored in plain text in the browser. Keep them in the server process and use the OS keychain (e.g. `keytar` or an equivalent maintained package) if available, otherwise ask per session.
+- Small, typed HTTP API (e.g. `/api/connections`, `/api/schema`, `/api/query`). Bind to localhost only, and protect against CSRF and DNS rebinding with a random per-session token in the served page plus a Host header check.
+- Acceptance: I can work against Neo4j, Memgraph and ArcadeDB (the repo's docker-compose) without any MCP host, and switch between them in one UI.
+
+Chosen: the `studio` subcommand, port 7400 (7474 is Neo4j Browser in the compose file) and `@napi-rs/keyring`; the plan is `docs/superpowers/plans/2026-12-27-phase2-studio.md`.
 
 ## Phase 3 – Built-in AI in the studio (BYO key)
 Multi-provider agent loop on the studio server reusing `core`'s tool implementations; dialect-aware system prompt;
