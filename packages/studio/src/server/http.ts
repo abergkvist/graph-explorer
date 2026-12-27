@@ -162,6 +162,7 @@ export function createHttpServer(options: { token: string; html: () => string; r
         res.on("close", () => {
           if (!res.writableFinished) controller.abort();
         });
+        if (res.destroyed) controller.abort(); // gone while the body was read: "close" has already fired
         await route.handle({ params, query: url.searchParams, body: body.value, response: res, signal: controller.signal });
         return;
       }

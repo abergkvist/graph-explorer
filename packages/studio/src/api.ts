@@ -17,3 +17,14 @@ export interface AiSettings { provider: ProviderId; model: string; baseUrl?: str
 export type KeyPlace = "keychain" | "session" | "env" | "none";
 export interface AiState { settings?: AiSettings; keys: Record<"anthropic" | "openai", KeyPlace> }
 export interface ModelInfo { id: string; name?: string; tools?: boolean }
+
+/** What the user is looking at, sent with each question. */
+export interface ChatContext {
+  draft?: string; // the active tab's editor text
+  selection?: string; // text selected in the editor
+  node?: { id: string; labels: string[]; caption?: string }; // node selected in the graph
+  error?: string; // the active tab's last query error
+}
+export interface ChatBody { connectionId: string; context?: ChatContext; messages: unknown[] } // UIMessage[]
+/** The output of the suggest_query tool, which the app renders as a query the user can open. */
+export interface SuggestedQuery { query: ViewQuery; summary: string; writes: boolean }

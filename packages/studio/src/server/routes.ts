@@ -6,10 +6,12 @@ import {
   runCypher,
   type SchemaData,
 } from "@mcp-graph-explorer/core";
+import { APICallError, createAgentUIStream, createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import { z } from "zod";
 import type { Connections } from "./connections.ts";
 import type { AiState, KeyPlace } from "../api.ts";
-import { type ModelFactory, findKey, KEY_ENV, keyId, listModels, type KeyedProvider } from "./agent/providers.ts";
+import { createGraphAgent } from "./agent/agent.ts";
+import { type ModelFactory, findKey, KEY_ENV, keyId, listModels, PROVIDER_NAME, type KeyedProvider } from "./agent/providers.ts";
 import { ApiFailure, type Route, type StreamRoute } from "./http.ts";
 import type { Secrets } from "./secrets.ts";
 import type { Store } from "./store.ts";
@@ -55,6 +57,20 @@ const aiBody = z.object({
   key: z.string().optional(),
   remember: z.boolean().default(false),
 });
+const chatBody = z.object({
+  connectionId: z.string(),
+  context: z
+    .object({
+      draft: z.string().optional(),
+      selection: z.string().optional(),
+      node: z.object({ id: z.string(), labels: z.array(z.string()), caption: z.string().optional() }).optional(),
+      error: z.string().optional(),
+    })
+    .optional(),
+  messages: z.array(z.unknown()),
+});
+const CHAT_MAX_BODY = 4 * 1024 * 1024; // chats grow
+const CHAT_TIMEOUT_MS = 180_000;
 const keyedProvider = z.enum(["anthropic", "openai"]);
 const modelsQuery = z.object({ provider: z.enum(["anthropic", "openai", "ollama"]), baseUrl: z.string().optional() });
 const expandBody = z.object({ nodeId: z.string() });
@@ -86,8 +102,61 @@ export interface AiDeps {
   env?: NodeJS.ProcessEnv;
 }
 
-export function studioRoutes(connections: Connections, store: Store, ai: AiDeps): Route[] {
-  return mapAuthFailures([...routeList(connections, store), ...aiRoutes(store, ai)]);
+export function studioRoutes(connections: Connections, store: Store, ai: AiDeps): (Route | StreamRoute)[] {
+  return mapAuthFailures<Route | StreamRoute>([...routeList(connections, store), ...aiRoutes(store, ai), chatRoute(connections, store, ai)]);
+}
+
+/** Error text that is safe to stream: the key is masked, and a refused key says only that. */
+function safeError(error: unknown, provider: string, key: string | undefined): string {
+  if (key && APICallError.isInstance(error) && (error.statusCode === 401 || error.statusCode === 403)) {
+    return `The ${PROVIDER_NAME[provider as KeyedProvider]} key was refused.`;
+  }
+  const text = error instanceof Error ? error.message : String(error);
+  return key ? text.replaceAll(key, "***") : text;
+}
+
+function chatRoute(connections: Connections, store: Store, { secrets, makeModel, env = process.env }: AiDeps): StreamRoute {
+  return {
+    method: "POST",
+    path: "/api/chat",
+    stream: true,
+    maxBody: CHAT_MAX_BODY,
+    handle: async ({ body, response, signal }) => {
+      const { connectionId, context, messages } = chatBody.parse(body);
+      // Everything that can fail cleanly does so here, as JSON, before the stream starts.
+      const { runner, adapter, settings } = await connections.use(connectionId);
+      const ai = store.ai();
+      if (!ai) throw new ApiFailure("AI_NOT_CONFIGURED", "Choose a provider and a model in the AI settings.");
+      const model = await makeModel(ai);
+      const key = ai.provider === "ollama" ? undefined : await findKey(ai.provider, secrets, env);
+      const onError = (error: unknown) => safeError(error, ai.provider, key);
+
+      const { agent, capped } = createGraphAgent({ model, runner, adapter, settings, context, maxToolCalls: ai.maxToolCalls });
+      const stream = createUIMessageStream({
+        onError,
+        execute: async ({ writer }) => {
+          const chunks = await createAgentUIStream({
+            agent,
+            uiMessages: messages,
+            abortSignal: signal,
+            timeout: { totalMs: CHAT_TIMEOUT_MS },
+            onError,
+          });
+          for await (const chunk of chunks) {
+            // The cap note goes in before "finish", so the client keeps it in the same message.
+            if (chunk.type === "finish" && capped()) {
+              const id = "tool-call-cap";
+              writer.write({ type: "text-start", id });
+              writer.write({ type: "text-delta", id, delta: `I stopped after ${ai.maxToolCalls} tool calls. Ask again to continue.` });
+              writer.write({ type: "text-end", id });
+            }
+            writer.write(chunk);
+          }
+        },
+      });
+      await pipeUIMessageStreamToResponse({ response, stream });
+    },
+  };
 }
 
 function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[] {
@@ -107,7 +176,8 @@ function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[]
       path: "/api/ai",
       handle: async ({ body }) => {
         const { settings, key, remember } = aiBody.parse(body);
-        if (key && settings.provider !== "ollama") await secrets.set(keyId(settings.provider), key, remember);
+        const trimmed = key?.trim(); // a pasted key often carries a newline
+        if (trimmed && settings.provider !== "ollama") await secrets.set(keyId(settings.provider), trimmed, remember);
         store.saveAi(settings);
         return state();
       },
