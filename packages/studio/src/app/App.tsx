@@ -155,7 +155,8 @@ export function App() {
       const state = tabsRef.current;
       const { active, openTab } = latest.current;
       // Behind a modal (connection form, password prompt, shortcut list) the keys belong to the modal.
-      if (!shortcut || !state || !active || document.querySelector(MODALS)) return;
+      // Task 7 wires the assistant panel; until then the key is left alone.
+      if (!shortcut || shortcut.type === "assistant" || !state || !active || document.querySelector(MODALS)) return;
       event.preventDefault();
       if (shortcut.type === "newTab") openTab({ connectionId: active.id, draft: "" });
       else if (shortcut.type === "closeTab") {

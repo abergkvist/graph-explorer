@@ -1,7 +1,7 @@
-export type Shortcut = { type: "newTab" } | { type: "closeTab" } | { type: "tab"; index: number } | { type: "switchConnection" };
+export type Shortcut = { type: "newTab" } | { type: "closeTab" } | { type: "tab"; index: number } | { type: "switchConnection" } | { type: "assistant" };
 type KeyEvent = Pick<KeyboardEvent, "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
 
-const LETTERS: Record<string, Shortcut> = { KeyN: { type: "newTab" }, KeyW: { type: "closeTab" }, KeyK: { type: "switchConnection" } };
+const LETTERS: Record<string, Shortcut> = { KeyN: { type: "newTab" }, KeyW: { type: "closeTab" }, KeyK: { type: "switchConnection" }, KeyI: { type: "assistant" } };
 
 /**
  * Matches on `event.code`, as Alt changes `event.key` on macOS. Tabs are Ctrl+digit on macOS:
@@ -27,6 +27,7 @@ export function keyLabels(mac: boolean) {
     tab: (n: number) => (mac ? `⌃${n}` : `Alt+${n}`),
     tabs: mac ? "⌃1 … ⌃9" : "Alt+1 … Alt+9",
     switchConnection: mac ? "⌥K" : "Alt+K",
+    assistant: mac ? "⌥I" : "Alt+I",
     sidebar: mac ? "⌘B" : "Ctrl+B",
     escape: "Esc",
   };

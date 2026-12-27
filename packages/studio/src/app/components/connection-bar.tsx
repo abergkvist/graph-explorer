@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Database, Keyboard, Pencil, Plus } from "lucide-react";
+import { ChevronsUpDown, Database, Keyboard, PanelLeft, Pencil, Plus } from "lucide-react";
 import {
   Badge,
   Button,
@@ -16,6 +16,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  useSidebar,
 } from "@mcp-graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
@@ -53,6 +54,7 @@ export function ConnectionBar({
   /** Where focus goes when the palette closes; the default is its trigger. */
   onCloseAutoFocus?(event: Event): void;
 }) {
+  const { toggleSidebar } = useSidebar();
   const choose = (action: () => void) => () => {
     onPaletteOpenChange(false);
     action();
@@ -60,6 +62,16 @@ export function ConnectionBar({
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3 text-sm">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="Show or hide the sidebar" onClick={toggleSidebar}>
+            <PanelLeft />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          Show or hide the sidebar <Kbd>{keys.sidebar}</Kbd>
+        </TooltipContent>
+      </Tooltip>
       <span className="mr-2 font-semibold">Graph Explorer</span>
       {active && (
         <>
