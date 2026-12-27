@@ -70,6 +70,13 @@ describe("secrets", () => {
     await secrets.set("a", "new", false);
     expect(fake.store.size).toBe(0);
     expect(await createSecrets(load).get("a")).toBeUndefined();
+
+    // A password typed without Remember wins over a stored one, and the stored one is gone.
+    fake.store.set("mcp-graph-explorer/b", "stored");
+    const fresh = createSecrets(load);
+    await fresh.set("b", "typed", false);
+    expect(await fresh.get("b")).toBe("typed");
+    expect(fake.store.size).toBe(0);
   });
 
   it("survives a keychain that throws", async () => {
@@ -86,5 +93,15 @@ describe("secrets", () => {
     expect(await secrets.get("a")).toBe("pw");
     await expect(secrets.delete("a")).resolves.toBeUndefined();
     expect(await secrets.get("b")).toBeUndefined();
+
+    const broken = createSecrets(async () => ({
+      Entry: class {
+        constructor() {
+          throw new Error("no keychain");
+        }
+      } as never,
+    }));
+    expect(await broken.set("a", "pw", true)).toBe("session");
+    expect(await broken.get("a")).toBe("pw");
   });
 });
