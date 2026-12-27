@@ -17,6 +17,7 @@ async function readMarks(runner: QueryRunner): Promise<Marks> {
 
 export const memgraph: DialectAdapter = {
   name: "memgraph",
+  plans: "rows",
   idExpr: (v) => `id(${v})`,
   toIdParam: (id) => (/^\d+$/.test(id) ? driver.int(id) : undefined),
   readSchema: (runner) => readGeneric(runner, { listsNames: false, readMarks }),

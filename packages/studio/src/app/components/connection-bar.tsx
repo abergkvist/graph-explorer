@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Database, Keyboard, Pencil, Plus } from "lucide-react";
+import { ChevronsUpDown, Database, Keyboard, PanelLeft, Pencil, Plus, Settings, Sparkles } from "lucide-react";
 import {
   Badge,
   Button,
@@ -16,6 +16,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  useSidebar,
 } from "@mcp-graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
@@ -38,6 +39,9 @@ export function ConnectionBar({
   onNew,
   onEdit,
   onShortcuts,
+  onAiSettings,
+  assistantOpen,
+  onAssistant,
   onCloseAutoFocus,
 }: {
   connections: Connection[];
@@ -50,9 +54,15 @@ export function ConnectionBar({
   onEdit(connection: Connection): void;
   /** Opens the shortcut list. */
   onShortcuts(): void;
+  /** Opens the AI settings. */
+  onAiSettings(): void;
+  assistantOpen: boolean;
+  /** Opens or closes the assistant panel. */
+  onAssistant(): void;
   /** Where focus goes when the palette closes; the default is its trigger. */
   onCloseAutoFocus?(event: Event): void;
 }) {
+  const { toggleSidebar } = useSidebar();
   const choose = (action: () => void) => () => {
     onPaletteOpenChange(false);
     action();
@@ -60,6 +70,16 @@ export function ConnectionBar({
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3 text-sm">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="Show or hide the sidebar" onClick={toggleSidebar}>
+            <PanelLeft />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          Show or hide the sidebar <Kbd>{keys.sidebar}</Kbd>
+        </TooltipContent>
+      </Tooltip>
       <span className="mr-2 font-semibold">Graph Explorer</span>
       {active && (
         <>
@@ -115,6 +135,15 @@ export function ConnectionBar({
                       <Pencil />
                       Edit {active.name}…
                     </CommandItem>
+                    <CommandItem value="action assistant" onSelect={choose(onAssistant)}>
+                      <Sparkles />
+                      Assistant
+                      <CommandShortcut>{keys.assistant}</CommandShortcut>
+                    </CommandItem>
+                    <CommandItem value="action ai settings" onSelect={choose(onAiSettings)}>
+                      <Settings />
+                      AI settings…
+                    </CommandItem>
                     <CommandItem value="action keyboard shortcuts" onSelect={choose(onShortcuts)}>
                       <Keyboard />
                       Keyboard shortcuts
@@ -142,8 +171,17 @@ export function ConnectionBar({
         </TooltipTrigger>
         <TooltipContent>Keyboard shortcuts</TooltipContent>
       </Tooltip>
-      {/* Phase 3 opens its assistant panel from here. */}
-      <div data-slot="top-bar-end" />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant={assistantOpen ? "secondary" : "ghost"} size="sm" aria-pressed={assistantOpen} onClick={onAssistant}>
+            <Sparkles />
+            Assistant
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          Assistant <Kbd>{keys.assistant}</Kbd>
+        </TooltipContent>
+      </Tooltip>
     </header>
   );
 }

@@ -1,12 +1,39 @@
 import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { ApiFailure, createHttpServer, type Route } from "../src/server/http.ts";
+import { ApiFailure, createHttpServer, type Route, type StreamRoute } from "../src/server/http.ts";
 
 const token = "secret-token-123";
+let aborted: () => void = () => {};
 let server: Server | undefined;
 
-const routes: Route[] = [
+const routes: (Route | StreamRoute)[] = [
+  {
+    method: "POST",
+    path: "/api/stream",
+    stream: true,
+    handle: async ({ response }) => {
+      response.writeHead(200, { "content-type": "text/plain" }).end("ok");
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/stream-big",
+    stream: true,
+    maxBody: 4 * 1024 * 1024,
+    handle: async ({ response }) => {
+      response.writeHead(200).end("big");
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/stream-wait",
+    stream: true,
+    handle: async ({ signal }) => {
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+      aborted();
+    },
+  },
   { method: "GET", path: "/api/ping", handle: async () => ({ ok: true }) },
   { method: "POST", path: "/api/echo/:id", handle: async (r) => ({ id: r.params.id, body: r.body }) },
   { method: "GET", path: "/api/pw", handle: async () => { throw new ApiFailure("PASSWORD_REQUIRED", "need password"); } },
@@ -95,5 +122,36 @@ describe("studio http server", () => {
     expect(big.status).toBe(413);
     const bad = await call(port, "POST", "/api/echo/7", api(port, { "content-type": "application/json" }), "{nope");
     expect(bad.status).toBe(400);
+  });
+
+  it("a stream route gets 403 without the token, like any route", async () => {
+    const port = await start();
+    const res = await call(port, "POST", "/api/stream", { host: `127.0.0.1:${port}`, "content-type": "application/json" }, "{}");
+    expect(res.status).toBe(403);
+  });
+
+  it("a stream route writes its own response", async () => {
+    const port = await start();
+    const res = await call(port, "POST", "/api/stream", api(port, { "content-type": "application/json" }), "{}");
+    expect(res).toEqual({ status: 200, body: "ok" });
+  });
+
+  it("a stream route's signal aborts when the client disconnects", async () => {
+    const port = await start();
+    const done = new Promise<void>((resolve) => (aborted = resolve));
+    const req = request({ host: "127.0.0.1", port, method: "POST", path: "/api/stream-wait", headers: api(port, { "content-type": "application/json" }) });
+    req.on("error", () => {});
+    req.end("{}");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    req.destroy();
+    await done;
+  });
+
+  it("a stream route takes its own maxBody", async () => {
+    const port = await start();
+    const big = JSON.stringify({ text: "x".repeat(2 * 1024 * 1024) });
+    const headers = api(port, { "content-type": "application/json" });
+    expect((await call(port, "POST", "/api/echo/1", headers, big)).status).toBe(413);
+    expect((await call(port, "POST", "/api/stream-big", headers, big)).status).toBe(200);
   });
 });

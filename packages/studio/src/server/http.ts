@@ -9,6 +9,20 @@ export type Route = {
   path: string;
   handle(request: { params: Record<string, string>; query: URLSearchParams; body: unknown }): Promise<unknown>;
 };
+/** Writes its own response; the signal fires if the client goes away before it is done. */
+export type StreamRoute = {
+  method: "POST";
+  path: string;
+  stream: true;
+  maxBody?: number;
+  handle(request: {
+    params: Record<string, string>;
+    query: URLSearchParams;
+    body: unknown;
+    response: ServerResponse;
+    signal: AbortSignal;
+  }): Promise<void>;
+};
 
 export class ApiFailure extends Error {
   constructor(
@@ -19,7 +33,12 @@ export class ApiFailure extends Error {
   }
 }
 
-const STATUS: Record<ErrorCode, number> = { FORBIDDEN: 403, NOT_FOUND: 404, INVALID_ARGUMENT: 400, PASSWORD_REQUIRED: 401, QUERY_FAILED: 422 };
+const STATUS: Record<ErrorCode, number> = {
+  FORBIDDEN: 403, NOT_FOUND: 404, INVALID_ARGUMENT: 400, PASSWORD_REQUIRED: 401,
+  AUTH_FAILED: 401,
+  AI_NOT_CONFIGURED: 409,
+  QUERY_FAILED: 422,
+};
 const MAX_BODY = 1024 * 1024;
 // The single-file build inlines its script and styles.
 const CSP =
@@ -63,7 +82,7 @@ function match(route: string, path: string): Record<string, string> | undefined 
 
 type Body = { ok: true; value: unknown } | { ok: false; status: number; code: ErrorCode; message: string };
 
-async function readBody(req: IncomingMessage, needed: boolean): Promise<Body> {
+async function readBody(req: IncomingMessage, needed: boolean, maxBody = MAX_BODY): Promise<Body> {
   const hasBody = needed || Number(req.headers["content-length"] ?? 0) > 0 || req.headers["transfer-encoding"] !== undefined;
   if (!hasBody) return { ok: true, value: undefined };
   const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
@@ -75,9 +94,9 @@ async function readBody(req: IncomingMessage, needed: boolean): Promise<Body> {
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size <= MAX_BODY) chunks.push(chunk); // keep draining so the client gets its answer
+    if (size <= maxBody) chunks.push(chunk); // keep draining so the client gets its answer
   }
-  if (size > MAX_BODY) return { ok: false, status: 413, code: "INVALID_ARGUMENT", message: "Request body is too large" };
+  if (size > maxBody) return { ok: false, status: 413, code: "INVALID_ARGUMENT", message: "Request body is too large" };
   if (size === 0) return { ok: true, value: undefined };
   try {
     return { ok: true, value: JSON.parse(Buffer.concat(chunks).toString("utf8")) };
@@ -86,7 +105,7 @@ async function readBody(req: IncomingMessage, needed: boolean): Promise<Body> {
   }
 }
 
-export function createHttpServer(options: { token: string; html: () => string; routes: Route[] }): Server {
+export function createHttpServer(options: { token: string; html: () => string; routes: (Route | StreamRoute)[] }): Server {
   const server: Server = createServer((req, res) => {
     void handle(req, res).catch(() => {
       if (!res.headersSent) fail(res, "QUERY_FAILED", "Internal error");
@@ -119,7 +138,7 @@ export function createHttpServer(options: { token: string; html: () => string; r
       return fail(res, "FORBIDDEN", "Forbidden");
     }
 
-    let route: Route | undefined;
+    let route: Route | StreamRoute | undefined;
     let params: Record<string, string> = {};
     for (const candidate of options.routes) {
       const found = candidate.method === method ? match(candidate.path, url.pathname) : undefined;
@@ -134,14 +153,25 @@ export function createHttpServer(options: { token: string; html: () => string; r
       return fail(res, "NOT_FOUND", "Not found");
     }
 
-    const body = await readBody(req, method === "POST" || method === "PUT");
+    const body = await readBody(req, method === "POST" || method === "PUT", "stream" in route ? route.maxBody : undefined);
     if (!body.ok) return fail(res, body.code, body.message, body.status);
 
     try {
+      if ("stream" in route) {
+        const controller = new AbortController();
+        res.on("close", () => {
+          if (!res.writableFinished) controller.abort();
+        });
+        if (res.destroyed) controller.abort(); // gone while the body was read: "close" has already fired
+        await route.handle({ params, query: url.searchParams, body: body.value, response: res, signal: controller.signal });
+        return;
+      }
       const result = await route.handle({ params, query: url.searchParams, body: body.value });
       send(res, result === undefined ? 204 : 200, result);
     } catch (error) {
-      if (error instanceof ApiFailure) fail(res, error.code, error.message);
+      // Once streaming has begun the status is sent; all that is left is to end it.
+      if (res.headersSent) res.end();
+      else if (error instanceof ApiFailure) fail(res, error.code, error.message);
       else if (error instanceof ZodError) fail(res, "INVALID_ARGUMENT", z.prettifyError(error));
       else fail(res, "QUERY_FAILED", error instanceof Error ? error.message : String(error));
     }

@@ -5,6 +5,7 @@ import { Button, Kbd, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, Tooltip
 import type { Connection } from "../../api.ts";
 import { runQuery } from "../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
+import type { PickedNode } from "../chat.ts";
 import type { QueryTab as Tab, TabAction, TabsState } from "../tabs.ts";
 import { isWrite } from "./connection-bar.tsx";
 import { QueryTab } from "./query-tab.tsx";
@@ -29,6 +30,11 @@ export function QueryTabs({
   onClose,
   onRan,
   onSaved,
+  onSelectionChange,
+  onNodeChange,
+  onErrorChange,
+  onExplain,
+  onPlan,
   banner,
 }: {
   state: TabsState;
@@ -47,6 +53,13 @@ export function QueryTabs({
   onRan(connectionId: string, query: ViewQuery): void;
   /** After a query was saved from a tab. */
   onSaved(): void;
+  /** What the active tab shows the assistant: the editor's selection, the selected node, the last error. */
+  onSelectionChange(text: string): void;
+  onNodeChange(node: PickedNode | undefined): void;
+  onErrorChange(error: string | undefined): void;
+  onExplain(tab: Tab, error: string): void;
+  /** Only offered on connections whose dialect shows plans. */
+  onPlan(tab: Tab, text: string): void;
   /** Shown between the tab strip and the editor, e.g. the welcome. */
   banner?: ReactNode;
 }) {
@@ -107,6 +120,10 @@ export function QueryTabs({
     setResults((now) => new Map(now).set(tabId, (now.get(tabId) ?? []).filter((r) => r.id !== id)));
 
   const active = state.tabs.find((t) => t.id === state.activeId)!;
+  const activeError = runs.get(active.id)?.error;
+  const errorChange = useRef(onErrorChange);
+  errorChange.current = onErrorChange;
+  useEffect(() => errorChange.current(activeError), [activeError]);
 
   return (
     <Tabs value={state.activeId} onValueChange={(id) => dispatch({ type: "activate", id })} className="flex min-h-0 flex-1 flex-col gap-0">
@@ -165,7 +182,7 @@ export function QueryTabs({
           connection={connectionOf(active)}
           results={results.get(active.id) ?? []}
           busy={runs.get(active.id)?.busy ?? false}
-          error={runs.get(active.id)?.error}
+          error={activeError}
           theme={theme}
           namesKey={namesKey}
           focus={focusTab === active.id}
@@ -174,6 +191,11 @@ export function QueryTabs({
           onRun={(text) => void run(active, text)}
           onSaved={onSaved}
           onCloseResult={(id) => closeResult(active.id, id)}
+          onSelectionChange={onSelectionChange}
+          onNodeChange={onNodeChange}
+          onExplain={() => activeError && onExplain(active, activeError)}
+          // Relate shows no plans.
+          onPlan={connectionOf(active).kind === "relate" ? undefined : (text) => onPlan(active, text)}
         />
       </TabsContent>
     </Tabs>

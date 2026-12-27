@@ -1,4 +1,5 @@
 @import "@mcp-graph-explorer/ui-core/styles.css";
+@import "@mcp-graph-explorer/ui-core/ai.css";
 @source ".";
 
 /* The studio's editor is a size larger than the MCP view's, and fills its panel. */

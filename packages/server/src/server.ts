@@ -4,7 +4,7 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import {
-  applyLimits, describeSelection, LIMITS, neighborhood, queryData, readNames, readOntology, readSchema, runCypher, summarize,
+  applyLimits, describeSelection, LIMITS, neighborhood, queryData, readNames, ONTOLOGY_INSTRUCTION, ONTOLOGY_SCHEMA_CLAUSE, ONTOLOGY_TOOL_DESCRIPTION, readOntologyAnswer, readSchema, runCypher, summarize,
   type DialectAdapter, type OntologyFile, type QueryRunner,
 } from "@mcp-graph-explorer/core";
 import type { CaptionStore } from "./captions.ts";
@@ -55,8 +55,7 @@ export function createServer(
   const server = new McpServer({ name: "graph-explorer", version }, {
     instructions:
       (ontology
-        ? "Call get_ontology and get_schema before writing Cypher: get_schema gives the shape, get_ontology gives " +
-          "what the shape means, and several relationship types in this graph cannot be told apart by shape alone. "
+        ? ONTOLOGY_INSTRUCTION
         : "") +
       "To answer from the database, explore and check with query_cypher, which shows nothing, " +
       "then call show_result exactly once with the final query.",
@@ -78,8 +77,7 @@ export function createServer(
       "Call this before writing Cypher for an unfamiliar database. " +
       "This is introspected from the data: it reports the shape of the graph and cannot report what the shape " +
       (ontology
-        ? "means. Call get_ontology as well - this graph has one, and it is the only thing that distinguishes "
-          + "relationship types that connect the same labels."
+        ? "means." + ONTOLOGY_SCHEMA_CLAUSE
         : "means."),
     annotations: { readOnlyHint: true },
   }, () => reportingErrors(async () => ({ content: text(JSON.stringify(await readSchema(runner, adapter))) })));
@@ -89,25 +87,11 @@ export function createServer(
   if (ontology) {
     server.registerTool("get_ontology", {
       title: "Get what the graph means",
-      description:
-        "What this graph's labels, relationship types and properties MEAN, as published by whoever built it. " +
-        "get_schema is introspected from the data and so can only report shape; two relationship types that " +
-        "connect the same labels are identical to it, and choosing between them by shape picks the wrong one. " +
-        "This is the authored half. Call it together with get_schema before writing Cypher, and read it again " +
-        "before any query whose answer depends on which relationship type is the right one.",
+      description: ONTOLOGY_TOOL_DESCRIPTION,
       annotations: { readOnlyHint: true },
     }, () => reportingErrors(async () => {
-      // Re-read: the owner may have republished it while the server was up, and
-      // a stale answer here is worse than a slow one.
-      const current = readOntology(ontology.path);
-      return {
-        content: text(JSON.stringify({
-          source: current.path,
-          modified: current.modified,
-          format: current.format,
-          ontology: current.format === "json" ? JSON.parse(current.text) : current.text,
-        })),
-      };
+      // Re-read each time: a stale answer here is worse than a slow one.
+      return { content: text(JSON.stringify(readOntologyAnswer(ontology.path))) };
     }));
   }
 

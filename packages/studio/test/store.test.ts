@@ -32,6 +32,26 @@ describe("studio.json store", () => {
     expect(b.history()).toHaveLength(1);
   });
 
+  it("keeps ai settings and reads an old file without them", async () => {
+    const dir = await tmp();
+    const ai = { provider: "ollama" as const, model: "llama3", baseUrl: "http://localhost:11434", maxToolCalls: 20 };
+    const a = openStore(dir, [example]);
+    expect(a.ai()).toBeUndefined();
+    a.saveAi(ai);
+    expect(openStore(dir, [example]).ai()).toEqual(ai);
+    const file = join(dir, "studio.json");
+    const { ai: _dropped, ...old } = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify(old));
+    expect(openStore(dir, [example]).ai()).toBeUndefined();
+  });
+
+  it("refuses an ai that is not an object", async () => {
+    const dir = await tmp();
+    const file = join(dir, "studio.json");
+    await writeFile(file, JSON.stringify({ version: 1, ai: "nope" }));
+    expect(() => openStore(dir, [example])).toThrow(file);
+  });
+
   it("refuses a file that is not JSON and leaves it alone", async () => {
     const dir = await tmp();
     const file = join(dir, "studio.json");

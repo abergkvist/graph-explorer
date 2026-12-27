@@ -1,6 +1,6 @@
 import type { SchemaData } from "@mcp-graph-explorer/core";
 import type { GraphResult, SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
-import type { ApiError, Connection, ConnectionSettings, ErrorCode, HistoryEntry, SavedQuery } from "../api.ts";
+import type { AiSettings, AiState, ApiError, Connection, ConnectionSettings, ErrorCode, HistoryEntry, ModelInfo, SavedQuery } from "../api.ts";
 
 export class ApiCallError extends Error {
   constructor(
@@ -17,7 +17,8 @@ export class ApiCallError extends Error {
  */
 export type PasswordPrompt = (connectionId: string, retry: () => Promise<unknown>) => Promise<unknown>;
 
-const token = document.querySelector<HTMLMetaElement>('meta[name="studio-token"]')?.content ?? "";
+/** Sent as X-Studio-Token with every call. */
+export const token = document.querySelector<HTMLMetaElement>('meta[name="studio-token"]')?.content ?? "";
 let prompt: PasswordPrompt | undefined;
 
 /** One prompt for the whole app, so no call site handles PASSWORD_REQUIRED itself. */
@@ -33,13 +34,15 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   });
   const text = await response.text();
   const value: unknown = text ? JSON.parse(text) : undefined;
-  if (!response.ok) {
-    const error = (value as ApiError | undefined)?.error;
-    // The token changes on every start, so a 403 means the page is from an earlier run.
-    if (error?.code === "FORBIDDEN") throw new ApiCallError("FORBIDDEN", "The studio was restarted. Reload the page.");
-    throw new ApiCallError(error?.code ?? "QUERY_FAILED", error?.message ?? `${response.status} ${response.statusText}`);
-  }
+  if (!response.ok) throw failure(response, value as ApiError | undefined);
   return value as T;
+}
+
+function failure(response: Response, body: ApiError | undefined): ApiCallError {
+  const error = body?.error;
+  // The token changes on every start, so a 403 means the page is from an earlier run.
+  if (error?.code === "FORBIDDEN") return new ApiCallError("FORBIDDEN", "The studio was restarted. Reload the page.");
+  return new ApiCallError(error?.code ?? "QUERY_FAILED", error?.message ?? `${response.status} ${response.statusText}`);
 }
 
 /** A call that needs the connection open: a missing password opens the prompt, which retries it. */
@@ -51,6 +54,30 @@ async function withConnection<T>(connectionId: string, method: string, path: str
     if (!(error instanceof ApiCallError) || error.code !== "PASSWORD_REQUIRED" || !prompt) throw error;
     return (await prompt(connectionId, call)) as T;
   }
+}
+
+/**
+ * The fetch of a connection's chat. A JSON error from before the stream becomes an ApiCallError,
+ * and PASSWORD_REQUIRED goes through the prompt, which sends the question again.
+ */
+/** The panel offers "New chat" instead of Retry for this one: the same chat would be refused again. */
+export const CHAT_TOO_LONG = "The chat is too long. Start a new chat.";
+
+export function chatFetch(connectionId: string): typeof fetch {
+  return async (input, init) => {
+    const call = async () => {
+      const response = await fetch(input, init);
+      if (response.status === 413) throw new ApiCallError("INVALID_ARGUMENT", CHAT_TOO_LONG);
+      if (response.ok || !response.headers.get("content-type")?.includes("application/json")) return response;
+      throw failure(response, (await response.json().catch(() => undefined)) as ApiError | undefined);
+    };
+    try {
+      return await call();
+    } catch (error) {
+      if (!(error instanceof ApiCallError) || error.code !== "PASSWORD_REQUIRED" || !prompt) throw error;
+      return (await prompt(connectionId, call)) as Response;
+    }
+  };
 }
 
 const at = (id: string) => `/api/connections/${encodeURIComponent(id)}`;
@@ -78,3 +105,14 @@ export const clearHistory = (connectionId: string) => send<void>("DELETE", `/api
 export const savedQueries = () => send<SavedQuery[]>("GET", "/api/saved");
 export const saveQuery = (saved: Omit<SavedQuery, "id">) => send<SavedQuery>("POST", "/api/saved", saved);
 export const deleteSavedQuery = (id: string) => send<void>("DELETE", `/api/saved/${encodeURIComponent(id)}`);
+
+export const aiState = () => send<AiState>("GET", "/api/ai");
+/** `key` undefined keeps the stored one; `remember` only counts with a key. */
+export const saveAi = (settings: AiSettings, options: { key?: string; remember?: boolean } = {}) =>
+  send<AiState>("PUT", "/api/ai", { settings, key: options.key, remember: options.remember ?? false });
+export const forgetKey = (provider: "anthropic" | "openai") => send<void>("DELETE", `/api/ai/key/${provider}`);
+/** A typed key goes in the body of a POST, never in a URL. */
+export const listModels = (provider: AiSettings["provider"], baseUrl?: string, key?: string) =>
+  key
+    ? send<{ models: ModelInfo[]; error?: string }>("POST", "/api/ai/models", { provider, baseUrl, key })
+    : send<{ models: ModelInfo[]; error?: string }>("GET", `/api/ai/models?provider=${provider}${baseUrl ? `&baseUrl=${encodeURIComponent(baseUrl)}` : ""}`);

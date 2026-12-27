@@ -8,6 +8,8 @@ export interface RunResult extends ResultInput {
   truncated: boolean;
   /** Counters for what a committed write changed. */
   changes?: Record<string, number>;
+  /** The driver's summary plan or profile; only set for a query that starts with EXPLAIN or PROFILE. */
+  plan?: unknown;
 }
 
 export interface QueryRunner {
@@ -34,6 +36,8 @@ export function toDriverParams(params: Record<string, unknown>): Record<string, 
   return Object.fromEntries(Object.entries(params).map(([key, value]) => [key, toDriverValue(value)]));
 }
 
+const isPlanQuery = (cypher: string) => /^\s*(EXPLAIN|PROFILE)\b/i.test(cypher);
+
 /**
  * Queries always use explicit transactions: Memgraph ignores READ mode for auto-commit queries.
  * Reads are always rolled back. A write is committed only when the call asks for it and the
@@ -42,6 +46,7 @@ export function toDriverParams(params: Record<string, unknown>): Record<string, 
 async function execute(session: Session, cypher: string, params: Record<string, unknown>, maxRows: number, write: boolean) {
   const tx = await session.beginTransaction({ timeout: LIMITS.timeoutMs });
   let committed = false;
+  const planning = isPlanQuery(cypher);
   try {
     const result = tx.run(cypher, toDriverParams(params));
     const rows: unknown[][] = [];
@@ -50,14 +55,18 @@ async function execute(session: Session, cypher: string, params: Record<string, 
     for await (const record of result) {
       if (rows.length === maxRows) {
         truncated = true;
-        if (!write) break;
-        continue; // a write must be consumed completely before commit
+        if (!write && !planning) break;
+        continue; // a write must be consumed completely before commit, and a profile before its summary
       }
       keys = record.keys as string[];
       rows.push(record.keys.map((key) => record.get(key)));
     }
     if (!rows.length) keys = (await result.keys()) as string[];
     const out: RunResult = { keys, rows, truncated };
+    if (planning) {
+      const summary = await result.summary();
+      out.plan = summary.profile || summary.plan // profile is false for EXPLAIN;
+    }
     if (write) {
       const summary = await result.summary();
       out.changes = Object.fromEntries(Object.entries(summary.counters.updates()).filter(([, n]) => n > 0));

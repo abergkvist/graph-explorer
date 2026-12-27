@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { guardReads, type QueryRunner, type RunResult } from "@mcp-graph-explorer/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionSettings } from "../src/api.ts";
 import { createConnections } from "../src/server/connections.ts";
 import { createHttpServer } from "../src/server/http.ts";
@@ -32,7 +32,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function start(): Promise<number> {
+async function start(env: NodeJS.ProcessEnv = {}): Promise<number> {
   const store = openStore(dir, []);
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   const connections = createConnections(store, secrets, (settings, password) => {
@@ -43,6 +43,7 @@ async function start(): Promise<number> {
       async run(cypher, _params, _max, write): Promise<RunResult> {
         record.calls.push({ cypher, write });
         if (cypher.includes("FAIL")) throw new Error("syntax error");
+        if (cypher.includes("DENIED")) throw Object.assign(new Error("unauthorized"), { code: "Neo.ClientError.Security.Unauthorized" });
         return { keys: ["a"], rows: [[1]], truncated: false, changes: write ? { nodesCreated: 1 } : undefined };
       },
       runShow: async () => ({ keys: [], rows: [], truncated: false }),
@@ -52,7 +53,7 @@ async function start(): Promise<number> {
     };
     return guardReads(inner);
   });
-  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store) });
+  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, env, makeModel: async () => { throw new Error("no model in this test"); } }) });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
   return (server.address() as AddressInfo).port;
 }
@@ -76,7 +77,93 @@ const create = async (port: number, settings: ConnectionSettings, extra: object 
 const query = (port: number, id: string, answer_query: string) =>
   call(port, "POST", `/api/connections/${id}/query`, { query: { answer_query } });
 
+describe("AI settings API", () => {
+  const settings = { provider: "anthropic", model: "m", maxToolCalls: 20 };
+
+  it("PUT /api/ai keeps the key out of the answer and studio.json", async () => {
+    const port = await start();
+    const put = await call(port, "PUT", "/api/ai", { settings, key: "sk-test-secret" });
+    const get = await call(port, "GET", "/api/ai");
+    for (const text of [put.text, get.text, readFileSync(join(dir, "studio.json"), "utf8")]) expect(text).not.toContain("sk-test-secret");
+    expect(get.json.keys.anthropic).toBe("session");
+    expect(get.json.settings).toEqual(settings);
+  });
+
+  it("the key comes from the environment when none is stored", async () => {
+    const port = await start({ ANTHROPIC_API_KEY: "x" });
+    expect((await call(port, "GET", "/api/ai")).json.keys).toEqual({ anthropic: "env", openai: "none" });
+  });
+
+  it("maxToolCalls outside 1-50 is refused", async () => {
+    const port = await start();
+    for (const maxToolCalls of [0, 51, 1.5]) {
+      expect((await call(port, "PUT", "/api/ai", { settings: { ...settings, maxToolCalls } })).status).toBe(400);
+    }
+  });
+
+  it("GET /api/ai/models reports an unreachable Ollama as an error, not a failure", async () => {
+    const port = await start();
+    const res = await call(port, "GET", `/api/ai/models?provider=ollama&baseUrl=${encodeURIComponent("http://127.0.0.1:9")}`);
+    expect(res.status).toBe(200);
+    expect(res.json.models).toEqual([]);
+    expect(res.json.error).toBeTruthy();
+  });
+
+  it("POST /api/ai/models with a candidate key does not store it", async () => {
+    const port = await start();
+    const real = globalThis.fetch;
+    // The provider answers 401 and echoes the key, as a careless upstream might.
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input).startsWith("https://api.anthropic.com") ? Promise.reject(new Error("bad key sk-candidate-secret")) : real(input, init),
+    );
+    try {
+      const res = await call(port, "POST", "/api/ai/models", { provider: "anthropic", key: " sk-candidate-secret\n" });
+      expect(res.status).toBe(200);
+      expect(res.json.models).toEqual([]);
+      expect(res.json.error).toBeTruthy();
+      const get = await call(port, "GET", "/api/ai");
+      expect(get.json.keys.anthropic).toBe("none");
+      for (const text of [res.text, get.text, readFileSync(join(dir, "studio.json"), "utf8")]) expect(text).not.toContain("sk-candidate-secret");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("a provider 401 on the model list says the key was refused", async () => {
+    const port = await start({ ANTHROPIC_API_KEY: "sk-env-secret" });
+    const real = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input).startsWith("https://api.anthropic.com") ? Promise.resolve(new Response("invalid key sk-env-secret", { status: 401 })) : real(input, init),
+    );
+    try {
+      const res = await call(port, "GET", "/api/ai/models?provider=anthropic");
+      expect(res.json).toEqual({ models: [], error: "The Anthropic key was refused." });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe("studio API", () => {
+  it("a connection keeps its ontology path, not the file", async () => {
+    const port = await start();
+    const file = join(dir, "ontology.txt");
+    writeFileSync(file, "marker-ontology-content");
+    const saved = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: file }) });
+    expect(saved.status).toBe(200);
+    const stored = readFileSync(join(dir, "studio.json"), "utf8");
+    expect(stored).toContain(file);
+    expect(stored).not.toContain("marker-ontology-content");
+
+    const missing = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: join(dir, "nope.txt") }) });
+    expect(missing.status).toBe(400);
+    expect(missing.text).toContain("No file at");
+
+    const relative = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: "ontology.txt" }) });
+    expect(relative.status).toBe(400);
+    expect(relative.json.error).toMatchObject({ code: "INVALID_ARGUMENT", message: "Use an absolute path for the ontology file." });
+  });
+
   it("never returns or stores a password", async () => {
     const port = await start();
     const { id } = await create(port, bolt(), { password: "s3cret-pw", remember: false });
@@ -104,6 +191,14 @@ describe("studio API", () => {
     expect(first.json.error.code).toBe("PASSWORD_REQUIRED");
     expect((await call(port, "POST", `/api/connections/${id}/password`, { password: "pw", remember: false })).status).toBe(200);
     expect((await query(port, id, "RETURN 1")).status).toBe(200);
+  });
+
+  it("a Bolt auth failure answers AUTH_FAILED", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "" }));
+    const res = await query(port, id, "DENIED");
+    expect(res.status).toBe(401);
+    expect(res.json.error.code).toBe("AUTH_FAILED");
   });
 
   it("rejects a write on a read connection before it reaches the database", async () => {

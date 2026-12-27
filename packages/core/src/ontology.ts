@@ -54,3 +54,31 @@ export function readOntology(path: string): OntologyFile {
     text,
   };
 }
+
+/** The tool text lives here so the MCP server and the studio assistant cannot drift apart. */
+export const ONTOLOGY_TOOL_DESCRIPTION =
+  "What this graph's labels, relationship types and properties MEAN, as published by whoever built it. " +
+  "get_schema is introspected from the data and so can only report shape; two relationship types that " +
+  "connect the same labels are identical to it, and choosing between them by shape picks the wrong one. " +
+  "This is the authored half. Call it together with get_schema before writing Cypher, and read it again " +
+  "before any query whose answer depends on which relationship type is the right one.";
+
+export const ONTOLOGY_INSTRUCTION =
+  "Call get_ontology and get_schema before writing Cypher: get_schema gives the shape, get_ontology gives " +
+  "what the shape means, and several relationship types in this graph cannot be told apart by shape alone. ";
+
+/** Ends get_schema's description, after "...cannot report what the shape means." */
+export const ONTOLOGY_SCHEMA_CLAUSE =
+  " Call get_ontology as well - this graph has one, and it is the only thing that distinguishes " +
+  "relationship types that connect the same labels.";
+
+/** What get_ontology answers. Re-reads: the owner may have republished the file while the process was up. */
+export function readOntologyAnswer(path: string) {
+  const current = readOntology(path);
+  return {
+    source: current.path,
+    modified: current.modified,
+    format: current.format,
+    ontology: current.format === "json" ? (JSON.parse(current.text) as unknown) : current.text,
+  };
+}

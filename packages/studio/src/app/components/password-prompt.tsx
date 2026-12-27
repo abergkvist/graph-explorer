@@ -78,7 +78,7 @@ export function PasswordPrompt({ connections, onStored }: { connections: Connect
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : String(failure);
       // A wrong password keeps the dialog open; any other failure belongs to the waiting call.
-      if (/auth|password|credential/i.test(message)) setError(message);
+      if (failure instanceof ApiCallError && failure.code === "AUTH_FAILED") setError(message);
       else {
         for (const w of take(forConnection(current.connectionId))) w.reject(failure);
         reset();

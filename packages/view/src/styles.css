@@ -1,2 +1,5 @@
 @import "@mcp-graph-explorer/ui-core/styles.css";
 @source ".";
+/* The studio's AI components are not in this view; without this their classes would still end up in its CSS. */
+@source not "../../ui-core/src/components/ai";
+@source not "../../ui-core/src/components/ui/{bubble,code-block,collapsible,input-group,message-scroller,message,textarea,trace}.tsx";

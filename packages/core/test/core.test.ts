@@ -2,7 +2,7 @@ import neo4j from "neo4j-driver";
 import { describe, expect, it, vi } from "vitest";
 import { cutText, type GraphResult, type Json } from "@mcp-graph-explorer/normalizer";
 import {
-  adapterFor, applyLimits, queryData, readSchema, runCypher, summarize, toDriverParams,
+  adapterFor, applyLimits, explainQuery, guardReads, queryData, readSchema, runCypher, summarize, toDriverParams,
   type QueryRunner, type RunResult, type SchemaData,
 } from "../src/index.ts";
 
@@ -427,5 +427,26 @@ describe("neo4j schema", () => {
     });
     expect((await adapterFor("neo4j").readSchema(runner)).notes).toEqual([]);
     expect(queries.some((q) => q.includes("valueType"))).toBe(true);
+  });
+});
+
+describe("reading without writing", () => {
+  const adapter = adapterFor("neo4j");
+  it("queryData with write: false does not write on a write runner", async () => {
+    const fake = fakeRunner([[1, 2]], "write");
+    await queryData(fake.runner, adapter, { query: "Q" }, { write: false });
+    expect(fake.calls.map((c) => c.write)).toEqual([false]);
+  });
+  it("queryData with write: false rejects CREATE on a guarded write runner", async () => {
+    const guarded = guardReads(fakeRunner([], "write").runner);
+    await expect(queryData(guarded, adapter, { query: "CREATE (n)" }, { write: false })).rejects.toThrow("not sent to the database");
+  });
+  it("explainQuery rejects PROFILE of a write", async () => {
+    const fake = fakeRunner([], "write");
+    await expect(explainQuery(guardReads(fake.runner), adapter, { query: "CREATE (n)", profile: true })).rejects.toThrow();
+    expect(fake.calls).toEqual([]);
+  });
+  it("explainQuery says when the dialect has no plans", async () => {
+    await expect(explainQuery(fakeRunner([]).runner, adapterFor("relatedb"), { query: "Q" })).rejects.toThrow("does not show query plans");
   });
 });

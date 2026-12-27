@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ConnectionSettings, HistoryEntry, SavedQuery } from "../api.ts";
+import type { AiSettings, ConnectionSettings, HistoryEntry, SavedQuery } from "../api.ts";
 
 const HISTORY_LIMIT = 200;
 
@@ -17,6 +17,8 @@ export interface Store {
   saved(): SavedQuery[];
   saveQuery(query: Omit<SavedQuery, "id">): SavedQuery;
   deleteQuery(id: string): boolean;
+  ai(): AiSettings | undefined;
+  saveAi(settings: AiSettings): void;
 }
 
 interface Data {
@@ -24,6 +26,7 @@ interface Data {
   connections: (ConnectionSettings & { id: string })[];
   history: HistoryEntry[]; // oldest first on disk
   saved: SavedQuery[];
+  ai?: AiSettings;
 }
 
 export function openStore(dir: string, seed: ConnectionSettings[]): Store {
@@ -46,7 +49,10 @@ export function openStore(dir: string, seed: ConnectionSettings[]): Store {
           if (!ok) throw new Error(`"${key}" has an invalid entry`);
         }
       }
-      data = { version: 1, connections: parsed.connections ?? [], history: parsed.history ?? [], saved: parsed.saved ?? [] };
+      if (parsed.ai !== undefined && (typeof parsed.ai !== "object" || parsed.ai === null || Array.isArray(parsed.ai))) {
+        throw new Error('"ai" is not an object');
+      }
+      data = { version: 1, connections: parsed.connections ?? [], history: parsed.history ?? [], saved: parsed.saved ?? [], ai: parsed.ai };
     } catch (e) {
       // Never overwrite a file we could not read: it may be the user's only copy.
       throw new Error(`Cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
@@ -102,6 +108,11 @@ export function openStore(dir: string, seed: ConnectionSettings[]): Store {
       if (data.saved.length === before) return false;
       flush();
       return true;
+    },
+    ai: () => data.ai,
+    saveAi(settings) {
+      data.ai = settings;
+      flush();
     },
   };
 }

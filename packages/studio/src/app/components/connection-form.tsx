@@ -48,12 +48,13 @@ type Draft = {
   dialect: string;
   write: boolean;
   store: string;
+  ontology: string;
 };
 
 function draftOf(connection?: Connection): Draft {
-  const empty: Draft = { kind: "bolt", name: "", uri: "", user: "neo4j", password: "", remember: false, database: "", dialect: "neo4j", write: false, store: "" };
+  const empty: Draft = { kind: "bolt", name: "", uri: "", user: "neo4j", password: "", remember: false, database: "", dialect: "neo4j", write: false, store: "", ontology: "" };
   if (!connection) return empty;
-  if (connection.kind === "relate") return { ...empty, kind: "relate", name: connection.name, store: connection.store };
+  if (connection.kind === "relate") return { ...empty, kind: "relate", name: connection.name, store: connection.store, ontology: connection.ontology ?? "" };
   return {
     ...empty,
     name: connection.name,
@@ -62,11 +63,15 @@ function draftOf(connection?: Connection): Draft {
     database: connection.database ?? "",
     dialect: connection.dialect,
     write: connection.accessMode === "write",
+    ontology: connection.ontology ?? "",
   };
 }
 
 function settingsOf(draft: Draft): ConnectionSettings {
-  if (draft.kind === "relate") return { kind: "relate", name: draft.name.trim(), store: draft.store.trim() };
+  const ontology = draft.ontology.trim();
+  // The server rejects "", so no path is sent as absent.
+  const ontologyField = ontology ? { ontology } : {};
+  if (draft.kind === "relate") return { kind: "relate", name: draft.name.trim(), store: draft.store.trim(), ...ontologyField };
   const database = draft.database.trim();
   return {
     kind: "bolt",
@@ -77,6 +82,7 @@ function settingsOf(draft: Draft): ConnectionSettings {
     ...(database ? { database } : {}),
     dialect: draft.dialect,
     accessMode: draft.write ? "write" : "read",
+    ...ontologyField,
   };
 }
 
@@ -236,6 +242,11 @@ export function ConnectionForm({
                 </Field>
               </>
             )}
+            <Field>
+              <FieldLabel htmlFor="connection-ontology">Ontology file</FieldLabel>
+              <Input id="connection-ontology" value={draft.ontology} placeholder="/path/to/ontology.json" onChange={(e) => set({ ontology: e.target.value })} />
+              <FieldDescription>A file that says what the graph's labels and relationships mean. The assistant reads it before writing Cypher.</FieldDescription>
+            </Field>
           </FieldGroup>
           {error && (
             <Alert variant="destructive">

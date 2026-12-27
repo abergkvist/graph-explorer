@@ -1,0 +1,4 @@
+/* Only the studio imports this: the MCP view has no assistant, and these would add to its CSS. */
+/* scroll-fade, shimmer and scrollbar utilities that the AI components use. */
+@import "shadcn/tailwind.css";
+@source "../node_modules/streamdown/dist/*.js";
