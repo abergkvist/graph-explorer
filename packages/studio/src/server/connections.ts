@@ -1,4 +1,5 @@
 import { statSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import {
   adapterFor,
   createRelateRunner,
@@ -84,6 +85,10 @@ export function createConnections(store: Store, secrets: Secrets, makeRunner: Ma
     async save(settings, id, password) {
       if (settings.kind === "bolt" && !Object.hasOwn(dialects, settings.dialect)) {
         throw new ApiFailure("INVALID_ARGUMENT", `Unknown dialect "${settings.dialect}". Use one of: ${Object.keys(dialects).join(", ")}.`);
+      }
+      // A relative path would depend on the directory the studio was started from.
+      if (settings.ontology !== undefined && !isAbsolute(settings.ontology)) {
+        throw new ApiFailure("INVALID_ARGUMENT", "Use an absolute path for the ontology file.");
       }
       if (settings.ontology !== undefined && !isFile(settings.ontology)) {
         throw new ApiFailure("INVALID_ARGUMENT", `No file at ${settings.ontology}.`);

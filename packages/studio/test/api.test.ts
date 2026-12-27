@@ -128,6 +128,20 @@ describe("AI settings API", () => {
       spy.mockRestore();
     }
   });
+
+  it("a provider 401 on the model list says the key was refused", async () => {
+    const port = await start({ ANTHROPIC_API_KEY: "sk-env-secret" });
+    const real = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input).startsWith("https://api.anthropic.com") ? Promise.resolve(new Response("invalid key sk-env-secret", { status: 401 })) : real(input, init),
+    );
+    try {
+      const res = await call(port, "GET", "/api/ai/models?provider=anthropic");
+      expect(res.json).toEqual({ models: [], error: "The Anthropic key was refused." });
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("studio API", () => {
@@ -144,6 +158,10 @@ describe("studio API", () => {
     const missing = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: join(dir, "nope.txt") }) });
     expect(missing.status).toBe(400);
     expect(missing.text).toContain("No file at");
+
+    const relative = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: "ontology.txt" }) });
+    expect(relative.status).toBe(400);
+    expect(relative.json.error).toMatchObject({ code: "INVALID_ARGUMENT", message: "Use an absolute path for the ontology file." });
   });
 
   it("never returns or stores a password", async () => {
