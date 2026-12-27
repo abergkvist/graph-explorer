@@ -195,7 +195,8 @@ export function AssistantPanel({
   // Opening the panel in a small window makes room by closing the drawer.
   const { setOpen } = useSidebar();
   useEffect(() => {
-    if (window.innerWidth < 1280) setOpen(false);
+    // Not remembered: the auto-close must not become the user's stored choice.
+    if (window.innerWidth < 1280) setOpen(false, false);
   }, []);
 
   const prompt = useRef<HTMLTextAreaElement>(null);
@@ -324,9 +325,12 @@ export function AssistantPanel({
             <AlertDescription className="text-xs">
               <p className="break-words whitespace-pre-wrap">{shownError.message}</p>
               <div className="mt-1 flex gap-2">
-                <Button size="xs" variant="outline" className="text-foreground" onClick={retry}>
-                  Retry
-                </Button>
+                {/* After a restart only a reload helps. */}
+                {!(error instanceof ApiCallError && error.code === "FORBIDDEN") && (
+                  <Button size="xs" variant="outline" className="text-foreground" onClick={retry}>
+                    Retry
+                  </Button>
+                )}
                 {shownError.settings && (
                   <Button size="xs" variant="outline" className="text-foreground" onClick={onOpenSettings}>
                     AI settings

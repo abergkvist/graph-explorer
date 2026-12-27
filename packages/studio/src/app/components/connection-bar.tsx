@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Database, Keyboard, PanelLeft, Pencil, Plus, Sparkles } from "lucide-react";
+import { ChevronsUpDown, Database, Keyboard, PanelLeft, Pencil, Plus, Settings, Sparkles } from "lucide-react";
 import {
   Badge,
   Button,
@@ -39,6 +39,7 @@ export function ConnectionBar({
   onNew,
   onEdit,
   onShortcuts,
+  onAiSettings,
   assistantOpen,
   onAssistant,
   onCloseAutoFocus,
@@ -53,6 +54,8 @@ export function ConnectionBar({
   onEdit(connection: Connection): void;
   /** Opens the shortcut list. */
   onShortcuts(): void;
+  /** Opens the AI settings. */
+  onAiSettings(): void;
   assistantOpen: boolean;
   /** Opens or closes the assistant panel. */
   onAssistant(): void;
@@ -136,6 +139,10 @@ export function ConnectionBar({
                       <Sparkles />
                       Assistant
                       <CommandShortcut>{keys.assistant}</CommandShortcut>
+                    </CommandItem>
+                    <CommandItem value="action ai settings" onSelect={choose(onAiSettings)}>
+                      <Settings />
+                      AI settings…
                     </CommandItem>
                     <CommandItem value="action keyboard shortcuts" onSelect={choose(onShortcuts)}>
                       <Keyboard />

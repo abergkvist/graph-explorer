@@ -24,6 +24,7 @@ import type { AiState, ChatContext, Connection } from "../api.ts";
 import { aiState, listConnections } from "./api.ts";
 import { contextFor, type PickedNode } from "./chat.ts";
 import { ask, AssistantPanel, newSession, stopAnswer, type ChatSession } from "./components/assistant-panel.tsx";
+import { AiSettings } from "./components/ai-settings.tsx";
 import { ConnectionBar, isWrite } from "./components/connection-bar.tsx";
 import { ConnectionForm } from "./components/connection-form.tsx";
 import { HistoryPanel } from "./components/history-panel.tsx";
@@ -67,6 +68,7 @@ export function App() {
   const [form, setForm] = useState<FormState>();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [schemaKey, setSchemaKey] = useState(0);
   const [historyKey, setHistoryKey] = useState(0);
   const [savedKey, setSavedKey] = useState(0);
@@ -286,6 +288,7 @@ export function App() {
           onNew={() => setForm({})}
           onEdit={(connection) => setForm({ connection })}
           onShortcuts={() => setShortcutsOpen(true)}
+          onAiSettings={() => setAiSettingsOpen(true)}
           assistantOpen={assistantOpen}
           onAssistant={() => {
             if (paletteOpen) paletteReturn.current.assistant = true;
@@ -395,6 +398,7 @@ export function App() {
                         setSessionsChanged((n) => n + 1);
                       }}
                       onClose={() => showAssistant(false)}
+                      onOpenSettings={() => setAiSettingsOpen(true)}
                     />
                   </ResizablePanel>
                 </>
@@ -407,6 +411,7 @@ export function App() {
         <ConnectionForm connection={form.connection} fallbackName={formFallback || undefined} onClose={() => setForm(undefined)} onSaved={saved} onDeleted={deleted} />
       )}
       <PasswordPrompt connections={connections ?? []} onStored={() => void reload()} />
+      {aiSettingsOpen && <AiSettings onClose={() => setAiSettingsOpen(false)} onSaved={setAi} />}
       <ShortcutList open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <Toaster theme={theme} />
     </TooltipProvider>

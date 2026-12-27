@@ -1,6 +1,6 @@
 import type { SchemaData } from "@mcp-graph-explorer/core";
 import type { GraphResult, SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
-import type { AiState, ApiError, Connection, ConnectionSettings, ErrorCode, HistoryEntry, SavedQuery } from "../api.ts";
+import type { AiSettings, AiState, ApiError, Connection, ConnectionSettings, ErrorCode, HistoryEntry, ModelInfo, SavedQuery } from "../api.ts";
 
 export class ApiCallError extends Error {
   constructor(
@@ -103,3 +103,9 @@ export const saveQuery = (saved: Omit<SavedQuery, "id">) => send<SavedQuery>("PO
 export const deleteSavedQuery = (id: string) => send<void>("DELETE", `/api/saved/${encodeURIComponent(id)}`);
 
 export const aiState = () => send<AiState>("GET", "/api/ai");
+/** `key` undefined keeps the stored one; `remember` only counts with a key. */
+export const saveAi = (settings: AiSettings, options: { key?: string; remember?: boolean } = {}) =>
+  send<AiState>("PUT", "/api/ai", { settings, key: options.key, remember: options.remember ?? false });
+export const forgetKey = (provider: "anthropic" | "openai") => send<void>("DELETE", `/api/ai/key/${provider}`);
+export const listModels = (provider: AiSettings["provider"], baseUrl?: string) =>
+  send<{ models: ModelInfo[]; error?: string }>("GET", `/api/ai/models?provider=${provider}${baseUrl ? `&baseUrl=${encodeURIComponent(baseUrl)}` : ""}`);
