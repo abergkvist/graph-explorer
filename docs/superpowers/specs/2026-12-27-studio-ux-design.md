@@ -158,7 +158,7 @@ Read mode never uses red, so red means one of two things: write mode (a frame, a
 
 | Where | Read-only | Write mode |
 |---|---|---|
-| App frame | none | 2px `--destructive` top border on the whole app, for the active tab's connection |
+| App frame | none | 2px `--destructive` frame round the whole app, for the active tab's connection |
 | Switcher trigger | `badge` outline "Read-only" | `badge` destructive "Write mode" |
 | Palette entries | dialect only | `badge` destructive "Write" after the name |
 | Query tab | title | `PenLine` icon in `text-destructive` before the title; tooltip "Local Neo4j, write mode" |

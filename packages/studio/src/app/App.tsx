@@ -143,7 +143,7 @@ export function App() {
 
   return (
     <TooltipProvider>
-      {isWrite(active) && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-destructive" />}
+      {isWrite(active) && <div aria-hidden className="pointer-events-none fixed inset-0 z-50 border-2 border-destructive" />}
       <SidebarProvider defaultOpen={sidebarStartsOpen()} className="h-svh min-h-0 flex-col">
         <ConnectionBar
           connections={connections ?? []}

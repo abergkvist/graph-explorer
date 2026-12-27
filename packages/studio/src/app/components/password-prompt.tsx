@@ -64,10 +64,12 @@ export function PasswordPrompt({ connections, onStored }: { connections: Connect
     setBusy(true);
     setError(undefined);
     try {
-      await setPassword(current.connectionId, password, remember);
-      onStored();
-      // The first call proves the password; the dialog stays open if it fails.
+      // Kept for the session only until the first call proves it; the dialog stays open if it fails.
+      await setPassword(current.connectionId, password, false);
       const result = await current.retry();
+      // Only a password that worked goes to the keychain.
+      if (remember) await setPassword(current.connectionId, password, true);
+      onStored();
       const [first, ...rest] = take(current.connectionId);
       first.resolve(result);
       for (const w of rest) w.retry().then(w.resolve, w.reject);
