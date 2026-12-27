@@ -31,6 +31,7 @@ import {
   Spinner,
 } from "@mcp-graph-explorer/ui-core";
 import type { Connection, ConnectionSettings } from "../../api.ts";
+import { toast } from "@mcp-graph-explorer/ui-core/toast";
 import { deleteConnection, saveConnection } from "../api.ts";
 
 // The server checks the dialect; this is only the list to choose from.
@@ -106,7 +107,11 @@ export function ConnectionForm({
     setError(undefined);
     try {
       const password = draft.kind === "bolt" && draft.password !== "" ? draft.password : undefined;
-      const saved = await saveConnection(settingsOf(draft), { id: connection?.id, password, remember: password !== undefined && draft.remember });
+      const remember = password !== undefined && draft.remember;
+      const saved = await saveConnection(settingsOf(draft), { id: connection?.id, password, remember });
+      if (remember && saved.kind === "bolt" && saved.password === "session") {
+        toast("Could not use the keychain; the password is kept until the studio stops.");
+      }
       onSaved(saved, !editing);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -194,7 +199,7 @@ export function ConnectionForm({
                   </Field>
                 </div>
                 <Field orientation="horizontal">
-                  <Checkbox id="connection-remember" checked={draft.remember} onCheckedChange={(value) => set({ remember: value === true })} />
+                  <Checkbox id="connection-remember" checked={draft.remember} disabled={editing && draft.password === ""} onCheckedChange={(value) => set({ remember: value === true })} />
                   <FieldLabel htmlFor="connection-remember" className="font-normal">
                     Remember in keychain
                   </FieldLabel>

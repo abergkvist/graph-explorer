@@ -41,7 +41,7 @@ describe("studio.json store", () => {
   });
 
   it("refuses valid JSON of the wrong shape and leaves it alone", async () => {
-    for (const content of ["[]", "42", "null", '{"connections":"oops"}']) {
+    for (const content of ["[]", "42", "null", '{"connections":"oops"}', '{"connections":[{"name":"no id"}]}', '{"saved":[null]}']) {
       const dir = await tmp();
       const file = join(dir, "studio.json");
       await writeFile(file, content);

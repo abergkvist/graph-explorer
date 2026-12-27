@@ -73,13 +73,14 @@ export function createConnections(store: Store, secrets: Secrets, makeRunner: Ma
     },
 
     async save(settings, id, password) {
-      if (settings.kind === "bolt" && !(settings.dialect in dialects)) {
+      if (settings.kind === "bolt" && !Object.hasOwn(dialects, settings.dialect)) {
         throw new ApiFailure("INVALID_ARGUMENT", `Unknown dialect "${settings.dialect}". Use one of: ${Object.keys(dialects).join(", ")}.`);
       }
       if (id !== undefined) find(id);
       const saved = store.saveConnection(settings, id);
+      await drop(saved.id);
       if (password && settings.kind === "bolt") await secrets.set(saved.id, password.value, password.remember);
-      // After the slow keychain write: a use() during it may have cached a runner with the old password.
+      // Again after the slow keychain write: a use() during it may have cached a runner with the old password.
       await drop(saved.id);
       return describe(saved);
     },
@@ -87,6 +88,7 @@ export function createConnections(store: Store, secrets: Secrets, makeRunner: Ma
     async remove(id) {
       find(id);
       store.deleteConnection(id);
+      await drop(id);
       await secrets.delete(id);
       await drop(id);
     },
@@ -99,9 +101,10 @@ export function createConnections(store: Store, secrets: Secrets, makeRunner: Ma
     },
 
     use(id) {
+      const found = find(id);
       const cached = open.get(id);
       if (cached) return cached;
-      const pending = create(id, find(id));
+      const pending = create(id, found);
       open.set(id, pending);
       // A failed attempt is not kept, so the next call tries again.
       pending.catch(() => {

@@ -88,6 +88,12 @@ describe("studio API", () => {
     }
     expect(list.json[0].password).toBe("session");
     expect(made[0].password).toBe("s3cret-pw");
+
+    const before = readFileSync(join(dir, "studio.json"), "utf8");
+    const userinfo = await call(port, "POST", "/api/connections", { settings: { ...bolt(), uri: "neo4j+s://neo4j:uri-pw@host" } });
+    expect(userinfo.status).toBe(400);
+    expect(userinfo.text).not.toContain("uri-pw");
+    expect(readFileSync(join(dir, "studio.json"), "utf8")).toBe(before);
   });
 
   it("asks for a password it does not have", async () => {

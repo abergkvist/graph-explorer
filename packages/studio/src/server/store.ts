@@ -40,6 +40,11 @@ export function openStore(dir: string, seed: ConnectionSettings[]): Store {
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
       for (const key of ["connections", "history", "saved"] as const) {
         if (parsed[key] !== undefined && !Array.isArray(parsed[key])) throw new Error(`"${key}" is not an array`);
+        for (const item of parsed[key] ?? []) {
+          const entry = item as Record<string, unknown> | null;
+          const ok = typeof entry === "object" && entry !== null && typeof entry.id === "string" && (key !== "connections" || typeof entry.kind === "string");
+          if (!ok) throw new Error(`"${key}" has an invalid entry`);
+        }
       }
       data = { version: 1, connections: parsed.connections ?? [], history: parsed.history ?? [], saved: parsed.saved ?? [] };
     } catch (e) {

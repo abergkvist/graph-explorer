@@ -35,6 +35,8 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   const value: unknown = text ? JSON.parse(text) : undefined;
   if (!response.ok) {
     const error = (value as ApiError | undefined)?.error;
+    // The token changes on every start, so a 403 means the page is from an earlier run.
+    if (error?.code === "FORBIDDEN") throw new ApiCallError("FORBIDDEN", "The studio was restarted. Reload the page.");
     throw new ApiCallError(error?.code ?? "QUERY_FAILED", error?.message ?? `${response.status} ${response.statusText}`);
   }
   return value as T;

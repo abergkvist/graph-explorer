@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import type { ErrorCode } from "../api.ts";
 
 export type Route = {
@@ -142,7 +142,7 @@ export function createHttpServer(options: { token: string; html: () => string; r
       send(res, result === undefined ? 204 : 200, result);
     } catch (error) {
       if (error instanceof ApiFailure) fail(res, error.code, error.message);
-      else if (error instanceof ZodError) fail(res, "INVALID_ARGUMENT", error.message);
+      else if (error instanceof ZodError) fail(res, "INVALID_ARGUMENT", z.prettifyError(error));
       else fail(res, "QUERY_FAILED", error instanceof Error ? error.message : String(error));
     }
   }

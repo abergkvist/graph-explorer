@@ -11,11 +11,21 @@ import type { Connections } from "./connections.ts";
 import { ApiFailure, type Route } from "./http.ts";
 import type { Store } from "./store.ts";
 
+// A password in the URI would end up in studio.json, the connection list and error text.
+function noUserinfo(uri: string): boolean {
+  try {
+    const url = new URL(uri);
+    return url.username === "" && url.password === "";
+  } catch {
+    return true; // left to the driver
+  }
+}
+
 const settingsSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("bolt"),
     name: z.string().min(1),
-    uri: z.string().min(1),
+    uri: z.string().min(1).refine(noUserinfo, "Put the user and password in their own fields."),
     user: z.string(),
     database: z.string().min(1).optional(),
     dialect: z.string(),

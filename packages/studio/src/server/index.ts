@@ -27,7 +27,11 @@ export function parseStudioArgs(argv: string[]): { port: number; open: boolean }
 function openBrowser(url: string): void {
   const [cmd, args]: [string, string[]] =
     process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", '""', url]] : ["xdg-open", [url]];
-  const child = spawn(cmd, args, { stdio: "ignore", detached: true });
+  const child = spawn(cmd, args, {
+    stdio: "ignore",
+    detached: true,
+    ...(process.platform === "win32" ? { windowsVerbatimArguments: true, windowsHide: true } : {}),
+  });
   child.on("error", (error) => console.error(`graph-explorer studio: could not open the browser: ${error.message}`));
   child.unref();
 }
