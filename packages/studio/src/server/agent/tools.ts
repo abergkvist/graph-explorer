@@ -1,6 +1,8 @@
 import {
   ONTOLOGY_SCHEMA_CLAUSE,
   ONTOLOGY_TOOL_DESCRIPTION,
+  WRITE_MODE_REFUSAL,
+  checkOutside,
   checkReadOnly,
   explainQuery,
   queryData,
@@ -13,20 +15,27 @@ import {
 } from "@mcp-graph-explorer/core";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import type { SuggestedQuery } from "../../api.ts";
+import { OUTSIDE_SUMMARY, type SuggestedQuery } from "../../api.ts";
 
 const params = z.record(z.string(), z.unknown()).optional().describe("Query parameters");
+
+// Core's text on a write connection is about the MCP server's tools; the assistant has its own way out.
+const ASSISTANT_READS = "The assistant only reads, and this query changes data. Pass it to suggest_query so the user can run it.";
 
 /** A failure goes back to the model as the tool's output, so it can fix the query. */
 async function reporting<T>(work: () => Promise<T>): Promise<T | { error: string }> {
   try {
     return await work();
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+    const message = error instanceof Error ? error.message : String(error);
+    return { error: message.startsWith(WRITE_MODE_REFUSAL) ? ASSISTANT_READS : message };
   }
 }
 
-/** The assistant's tools. They only read, also on a write connection: guardReads refuses the rest. */
+/**
+ * The assistant's tools. They only read, also on a write connection: guardReads refuses the rest.
+ * The runner comes wrapped in guardOutside (agent.ts), so LOAD CSV and apoc.load are refused here only.
+ */
 export function graphTools(runner: QueryRunner, adapter: DialectAdapter, ontology?: string): ToolSet {
   const tools: ToolSet = {
     get_schema: tool({
@@ -61,6 +70,10 @@ export function graphTools(runner: QueryRunner, adapter: DialectAdapter, ontolog
         reporting(async (): Promise<SuggestedQuery> => {
           if (checkReadOnly(query.answer_query)) {
             return { query, summary: "Not run: this query changes data. The user can run it from a tab.", writes: true };
+          }
+          // Shown like a suggested write: the user opens it in a tab and runs it there.
+          if (checkOutside(query.answer_query)) {
+            return { query, summary: OUTSIDE_SUMMARY, writes: true };
           }
           return { query, summary: summarize(await runCypher(runner, adapter, query)), writes: false };
         }),

@@ -127,7 +127,7 @@ describe.each(targets)("$name", ({ name, settings, password }) => {
     const [schema, count, write] = outputs(res.text);
     expect(schema.labels.length).toBeGreaterThan(0);
     expect(count.table.rows[0][0]).toBeGreaterThan(0);
-    expect(write.error).toMatch(/It was not sent to the database/);
+    expect(write.error).toBe("The assistant only reads, and this query changes data. Pass it to suggest_query so the user can run it.");
     const probes = await call("POST", `/api/connections/${writeId}/query`, { query: { answer_query: "MATCH (n:AgentProbe) RETURN count(n) AS c" } });
     expect(probes.json.table.rows).toEqual([[0]]);
   });

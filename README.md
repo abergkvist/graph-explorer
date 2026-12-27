@@ -383,7 +383,7 @@ tab** runs it in a tab, **Replace draft** puts it in your editor. A failed query
 button, and the editor a **Plan** button (not for Relate, which shows no plans). There is one chat per
 connection, kept in the page's memory only: a reload starts empty.
 
-If the connection has an **Ontology file** (set in the connection form: a path you type, since the
+If the connection has an **Ontology file** (set in the connection form: an absolute path you type, since the
 browser cannot give one), the assistant also reads it, and again whenever it changes, before it writes
 Cypher. See [Telling the model what the graph means](#telling-the-model-what-the-graph-means).
 
@@ -501,6 +501,15 @@ client may keep with the conversation (Claude Desktop does).
 - **The assistant only reads**, also on a write connection. Its queries use the check before sending,
   and a query that changes data is refused before the database sees it. A change it suggests is not
   run: it opens in a tab without running, and you press Run.
+- **The assistant does not reach outside the database.** It refuses `LOAD CSV` and calls under
+  `apoc.load`, `apoc.import`, `apoc.export`, `apoc.cypher`, `apoc.periodic` and `apoc.do` (and
+  Memgraph's `json_util` and `migrate`), which read files or URLs, or run Cypher from a string. It
+  passes such a query to you instead, and it opens in a tab without running. This applies only to the
+  assistant: the editor and the MCP server still run `LOAD CSV` and `apoc.load`, so imports work.
+- **Prompt injection.** Database values, schema examples and the ontology file reach the model.
+  Injected text can make it run read queries without asking, so the assistant refuses queries that
+  reach outside the database (see above). For untrusted data, also use a database user without
+  outbound network or file access.
 - **Keys stay in the studio server.** They are never sent to the browser, written to `studio.json` or
   logged, and an error from the provider is shown without the key. The browser only learns where a
   key is kept.
@@ -509,7 +518,8 @@ client may keep with the conversation (Claude Desktop does).
   [AI configuration](#ai-configuration). Stop, or closing the page, ends the run.
 - **What is sent to the provider:** the schema, with example values; the data of the queries the
   assistant runs (up to 100 nodes, 100 relationships and 20,000 characters per call), the query plans
-  it asks for, and summaries of the queries it suggests (including up to 50 table rows); the chat so far; and with each question its context: the active tab's
+  it asks for, and summaries of the queries it suggests (including up to 50 table rows); the chat so far,
+  without the tool calls and outputs of earlier questions; and with each question its context, as data in the question: the active tab's
   query, the editor selection, the selected node (id, labels and caption) and the last query error.
   With Ollama this stays on your machine; with Claude and ChatGPT it goes to Anthropic or OpenAI.
 - Memgraph cannot PROFILE inside a transaction, so the assistant gets only EXPLAIN plans there.

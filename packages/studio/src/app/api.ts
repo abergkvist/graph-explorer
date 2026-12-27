@@ -60,10 +60,14 @@ async function withConnection<T>(connectionId: string, method: string, path: str
  * The fetch of a connection's chat. A JSON error from before the stream becomes an ApiCallError,
  * and PASSWORD_REQUIRED goes through the prompt, which sends the question again.
  */
+/** The panel offers "New chat" instead of Retry for this one: the same chat would be refused again. */
+export const CHAT_TOO_LONG = "The chat is too long. Start a new chat.";
+
 export function chatFetch(connectionId: string): typeof fetch {
   return async (input, init) => {
     const call = async () => {
       const response = await fetch(input, init);
+      if (response.status === 413) throw new ApiCallError("INVALID_ARGUMENT", CHAT_TOO_LONG);
       if (response.ok || !response.headers.get("content-type")?.includes("application/json")) return response;
       throw failure(response, (await response.json().catch(() => undefined)) as ApiError | undefined);
     };

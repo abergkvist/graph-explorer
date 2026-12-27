@@ -28,3 +28,5 @@ export interface ChatContext {
 export interface ChatBody { connectionId: string; context?: ChatContext; messages: unknown[] } // UIMessage[]
 /** The output of the suggest_query tool, which the app renders as a query the user can open. */
 export interface SuggestedQuery { query: ViewQuery; summary: string; writes: boolean }
+/** The summary of a suggestion the assistant did not run because it reads files or URLs; it has `writes: true`. */
+export const OUTSIDE_SUMMARY = "Not run: this query reaches outside the database. The user can run it from a tab.";

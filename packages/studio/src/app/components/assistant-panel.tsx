@@ -36,9 +36,9 @@ import {
   Suggestions,
   Trace,
 } from "@mcp-graph-explorer/ui-core/ai";
-import type { AiState, ChatContext, Connection, SuggestedQuery } from "../../api.ts";
+import { OUTSIDE_SUMMARY, type AiState, type ChatContext, type Connection, type SuggestedQuery } from "../../api.ts";
 import type { OpenTab } from "../App.tsx";
-import { ApiCallError, chatFetch, token } from "../api.ts";
+import { ApiCallError, CHAT_TOO_LONG, chatFetch, token } from "../api.ts";
 import { chips, fallbackQuery, outputError, toolName, withoutChip, type ChipKey, type ToolPart } from "../chat.ts";
 import { isWrite } from "./connection-bar.tsx";
 import { ToolStep } from "./tool-step.tsx";
@@ -83,16 +83,24 @@ const textOf = (message: UIMessage) => message.parts.map((p) => (p.type === "tex
 
 function SuggestedQueryBlock({ suggestion, title, connection, replaceable, openTab }: { suggestion: SuggestedQuery; title?: string; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
   const { query, summary, writes } = suggestion;
+  // Shown like a write, but it may only read: the server checks writes first, so this one does not write.
+  const outside = writes && summary === OUTSIDE_SUMMARY;
   const open = () => openTab({ connectionId: connection.id, draft: query.answer_query, title: "Assistant", run: !writes });
   return (
     <div className="grid gap-2">
-      <CodeBlockView code={query.answer_query} language="cypher" title={title ?? (writes ? "Suggested change" : "Suggested query")} />
+      <CodeBlockView code={query.answer_query} language="cypher" title={title ?? (writes && !outside ? "Suggested change" : "Suggested query")} />
       {writes ? (
         <p className="flex gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert className="size-3.5 shrink-0 translate-y-px" />
           <span>
-            Not run: this query changes data. Open it in a tab to run it.
-            {!isWrite(connection) && " This connection is read-only, so it will be refused until you allow writes."}
+            {outside ? (
+              "Not run: this query reaches outside the database. Open it in a tab to run it."
+            ) : (
+              <>
+                Not run: this query changes data. Open it in a tab to run it.
+                {!isWrite(connection) && " This connection is read-only, so it will be refused until you allow writes."}
+              </>
+            )}
           </span>
         </p>
       ) : suggestion.summary && (
@@ -146,9 +154,11 @@ function Answer({ message, streaming, ended, connection, replaceable, openTab }:
 }
 
 /** What to show for a failed request: the server's or the stream's message, and which buttons. */
-function failure(error: Error): { message: string; settings: boolean } {
-  if (error instanceof ApiCallError) return { message: error.message, settings: error.code === "AI_NOT_CONFIGURED" };
-  return { message: error.message, settings: /key was refused/.test(error.message) };
+function failure(error: Error): { message: string; settings: boolean; newChat: boolean } {
+  if (error instanceof ApiCallError) {
+    return { message: error.message, settings: error.code === "AI_NOT_CONFIGURED", newChat: error.message === CHAT_TOO_LONG };
+  }
+  return { message: error.message, settings: /key was refused/.test(error.message), newChat: false };
 }
 
 export function AssistantPanel({
@@ -341,10 +351,16 @@ export function AssistantPanel({
               <p className="break-words whitespace-pre-wrap">{shownError.message}</p>
               <div className="mt-1 flex gap-2">
                 {/* After a restart only a reload helps. */}
-                {!(error instanceof ApiCallError && error.code === "FORBIDDEN") && (
-                  <Button size="xs" variant="outline" className="text-foreground" onClick={retry}>
-                    Retry
+                {shownError.newChat ? (
+                  <Button size="xs" variant="outline" className="text-foreground" onClick={onNewChat}>
+                    New chat
                   </Button>
+                ) : (
+                  !(error instanceof ApiCallError && error.code === "FORBIDDEN") && (
+                    <Button size="xs" variant="outline" className="text-foreground" onClick={retry}>
+                      Retry
+                    </Button>
+                  )
                 )}
                 {shownError.settings && (
                   <Button size="xs" variant="outline" className="text-foreground" onClick={onOpenSettings}>
