@@ -53,6 +53,7 @@
   "devDependencies": {
     "@mcp-graph-explorer/core": "workspace:*",
     "@mcp-graph-explorer/normalizer": "workspace:*",
+    "@mcp-graph-explorer/studio": "workspace:*",
     "@mcp-graph-explorer/view": "workspace:*",
     "@modelcontextprotocol/client": "^2.4.0",
     "esbuild": "^0.28.2"

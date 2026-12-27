@@ -64,6 +64,9 @@ importers:
       '@mcp-graph-explorer/normalizer':
         specifier: workspace:*
         version: link:../normalizer
+      '@mcp-graph-explorer/studio':
+        specifier: workspace:*
+        version: link:../studio
       '@mcp-graph-explorer/view':
         specifier: workspace:*
         version: link:../view

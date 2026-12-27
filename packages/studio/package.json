@@ -12,7 +12,8 @@
     "./api": "./src/api.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.server.json",
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "dev": "vite build --watch",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
