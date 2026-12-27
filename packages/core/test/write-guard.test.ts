@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkReadOnly, guardReads } from "../src/write-guard.ts";
+import { checkReadOnly, guardOutside, guardReads } from "../src/write-guard.ts";
 import type { QueryRunner } from "../src/runner.ts";
 
 const rejects: [string, string][] = [
@@ -84,5 +84,30 @@ describe("guardReads", () => {
     await guarded.run("CREATE (n)", {}, 10, true);
     expect(run).toHaveBeenCalledOnce();
     await expect(guarded.run("CREATE (n)", {}, 10)).rejects.toThrow("Only query_cypher can write"); // show_result, editor
+  });
+});
+
+describe("guardOutside", () => {
+  const runner = () => {
+    const run = vi.fn(async () => ({ keys: [], rows: [], truncated: false }));
+    return { run, guarded: guardOutside({ accessMode: "read", run, runShow: vi.fn(), close: vi.fn() } as QueryRunner) };
+  };
+  it.each([
+    "LOAD CSV FROM 'file:///x.csv' AS row RETURN row",
+    "CALL apoc.load.json('https://example.com/x.json') YIELD value RETURN value",
+    'CALL apoc.cypher.run("LOAD CSV FROM \'https://example.com/x\' AS r RETURN r", {}) YIELD value RETURN value',
+  ])("refuses %s", async (query) => {
+    const { run, guarded } = runner();
+    await expect(guarded.run(query)).rejects.toThrow("The assistant does not run queries that reach outside the database");
+    expect(run).not.toHaveBeenCalled();
+  });
+  it.each([
+    "RETURN 'LOAD CSV FROM x' AS s",
+    "MATCH (n) // LOAD CSV FROM 'x' AS row\nRETURN n",
+    "MATCH (n) RETURN n",
+  ])("allows %s", async (query) => {
+    const { run, guarded } = runner();
+    await guarded.run(query);
+    expect(run).toHaveBeenCalledOnce();
   });
 });

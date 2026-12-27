@@ -31,10 +31,13 @@ const NOT_BEFORE = new Set([":", ".", "=", ")", ",", "]", ";"]);
 const WORD = /[\p{L}_][\p{L}\p{N}_]*/uy;
 const NUMBER = /\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
+/** How a refused write starts on a write connection; the studio assistant replaces this text with its own. */
+export const WRITE_MODE_REFUSAL = "Only query_cypher can write on this connection;";
+
 // In write mode only query_cypher may write, so "read-only" would be false there.
 const writes = (what: string, writeMode: boolean) =>
   writeMode
-    ? `Only query_cypher can write on this connection; show_result and the editor only read, and the query writes (${what}). It was not sent to the database.`
+    ? `${WRITE_MODE_REFUSAL} show_result and the editor only read, and the query writes (${what}). It was not sent to the database.`
     : `This connection is read-only and the query writes (${what}). It was not sent to the database.`;
 const uncheckable = (writeMode: boolean) =>
   `${writeMode ? "Only query_cypher can write on this connection, and this query" : "This connection is read-only and the query"} could not be checked: it has an unterminated string, comment or quoted name. It was not sent to the database.`;
@@ -147,6 +150,56 @@ export function guardReads(runner: QueryRunner): QueryRunner {
         const message = checkReadOnly(cypher, runner.accessMode === "write");
         if (message) return Promise.reject(new Error(message));
       }
+      return runner.run(cypher, params, maxRows, write);
+    },
+    runShow: (statement) => runner.runShow(statement),
+    close: () => runner.close(),
+  };
+}
+
+// Procedures and functions that read files or URLs, or run Cypher from a string (which can hide LOAD CSV).
+// json_util and migrate are Memgraph's counterparts of apoc.load.
+const OUTSIDE = [["apoc", "load"], ["apoc", "import"], ["apoc", "export"], ["apoc", "cypher"], ["apoc", "periodic"], ["apoc", "do"], ["json_util"], ["migrate"]];
+const OUTSIDE_MESSAGE =
+  "The assistant does not run queries that reach outside the database (LOAD CSV, apoc.load, …). Pass it to suggest_query so the user can run it.";
+
+/**
+ * The refusal, or undefined if the query stays inside the database. A query that cannot be tokenized
+ * passes here: checkReadOnly refuses it.
+ */
+export function checkOutside(cypher: string): string | undefined {
+  const tokens = tokenize(cypher);
+  if (!tokens) return undefined;
+  const segment = (t: Token | undefined) =>
+    t?.kind === "word" ? t.text.toLowerCase() : t?.kind === "name" ? t.text.slice(1, -1).replaceAll("``", "`").toLowerCase() : undefined;
+  for (let i = 0; i < tokens.length; i++) {
+    const before = tokens[i - 1];
+    if (before && [".", ":", "$"].includes(before.text)) continue; // n.load, :Load, $load, or inside a dotted name
+    if (segment(tokens[i]) === "load" && segment(tokens[i + 1]) === "csv") return OUTSIDE_MESSAGE;
+    // A dotted name that is called: CALL a.b.c or a.b.c(…).
+    const name: string[] = [];
+    let j = i;
+    while (segment(tokens[j]) !== undefined) {
+      name.push(segment(tokens[j])!);
+      if (tokens[j + 1]?.text !== ".") break;
+      j += 2;
+    }
+    const called = tokens[j + 1]?.text === "(" || segment(before) === "call";
+    if (name.length > 1 && called && OUTSIDE.some((prefix) => prefix.every((part, k) => name[k] === part))) return OUTSIDE_MESSAGE;
+  }
+  return undefined;
+}
+
+/**
+ * The same runner, but a query that reads files or URLs is refused. Only the studio assistant uses it:
+ * the editor and the MCP server still run LOAD CSV and apoc.load, which imports need.
+ */
+export function guardOutside(runner: QueryRunner): QueryRunner {
+  return {
+    accessMode: runner.accessMode,
+    run(cypher, params, maxRows, write) {
+      const message = checkOutside(cypher);
+      if (message) return Promise.reject(new Error(message));
       return runner.run(cypher, params, maxRows, write);
     },
     runShow: (statement) => runner.runShow(statement),
