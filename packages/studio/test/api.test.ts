@@ -143,6 +143,17 @@ describe("studio API", () => {
     expect((await call(port, "DELETE", "/api/history")).status).toBe(204);
   });
 
+  it("clears the history of one connection only", async () => {
+    const port = await start();
+    const a = (await create(port, bolt({ user: "", name: "a" }))).id;
+    const b = (await create(port, bolt({ user: "", name: "b" }))).id;
+    await query(port, a, "RETURN 1");
+    await query(port, b, "RETURN 2");
+    expect((await call(port, "DELETE", `/api/history?connectionId=${a}`)).status).toBe(204);
+    expect((await call(port, "GET", `/api/history?connectionId=${a}`)).json).toEqual([]);
+    expect((await call(port, "GET", `/api/history?connectionId=${b}`)).json).toHaveLength(1);
+  });
+
   it("saves and deletes queries", async () => {
     const port = await start();
     const saved = (await call(port, "POST", "/api/saved", { name: "all", query: { answer_query: "MATCH (n) RETURN n" } })).json;
