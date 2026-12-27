@@ -43,6 +43,7 @@ async function start(): Promise<number> {
       async run(cypher, _params, _max, write): Promise<RunResult> {
         record.calls.push({ cypher, write });
         if (cypher.includes("FAIL")) throw new Error("syntax error");
+        if (cypher.includes("DENIED")) throw Object.assign(new Error("unauthorized"), { code: "Neo.ClientError.Security.Unauthorized" });
         return { keys: ["a"], rows: [[1]], truncated: false, changes: write ? { nodesCreated: 1 } : undefined };
       },
       runShow: async () => ({ keys: [], rows: [], truncated: false }),
@@ -104,6 +105,14 @@ describe("studio API", () => {
     expect(first.json.error.code).toBe("PASSWORD_REQUIRED");
     expect((await call(port, "POST", `/api/connections/${id}/password`, { password: "pw", remember: false })).status).toBe(200);
     expect((await query(port, id, "RETURN 1")).status).toBe(200);
+  });
+
+  it("a Bolt auth failure answers AUTH_FAILED", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "" }));
+    const res = await query(port, id, "DENIED");
+    expect(res.status).toBe(401);
+    expect(res.json.error.code).toBe("AUTH_FAILED");
   });
 
   it("rejects a write on a read connection before it reaches the database", async () => {

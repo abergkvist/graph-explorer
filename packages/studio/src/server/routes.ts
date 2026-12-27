@@ -8,7 +8,7 @@ import {
 } from "@mcp-graph-explorer/core";
 import { z } from "zod";
 import type { Connections } from "./connections.ts";
-import { ApiFailure, type Route } from "./http.ts";
+import { ApiFailure, type Route, type StreamRoute } from "./http.ts";
 import type { Store } from "./store.ts";
 
 // A password in the URI would end up in studio.json, the connection list and error text.
@@ -45,7 +45,31 @@ const queryBody = z.object({ query: viewQuery });
 const expandBody = z.object({ nodeId: z.string() });
 const savedBody = z.object({ name: z.string().min(1), query: viewQuery, connectionId: z.string().optional() });
 
+// Bolt servers refuse a login with a Neo.ClientError.Security.* code; the page tells that from a failed query.
+function refusedLogin(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && code.startsWith("Neo.ClientError.Security.");
+}
+
+function mapAuthFailures<R extends Route | StreamRoute>(routes: R[]): R[] {
+  return routes.map((route) => ({
+    ...route,
+    handle: async (request: never) => {
+      try {
+        return await (route.handle as (request: never) => Promise<unknown>)(request);
+      } catch (error) {
+        if (refusedLogin(error)) throw new ApiFailure("AUTH_FAILED", "The database refused the user name or password.");
+        throw error;
+      }
+    },
+  })) as R[];
+}
+
 export function studioRoutes(connections: Connections, store: Store): Route[] {
+  return mapAuthFailures(routeList(connections, store));
+}
+
+function routeList(connections: Connections, store: Store): Route[] {
   const withPassword = (body: z.infer<typeof saveBody>) =>
     body.password === undefined ? undefined : { value: body.password, remember: body.remember };
 

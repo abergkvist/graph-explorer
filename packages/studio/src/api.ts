@@ -8,5 +8,5 @@ export type ConnectionSettings =
 export type Connection = ConnectionSettings & { id: string; password: "keychain" | "session" | "none" };
 export interface HistoryEntry { id: string; connectionId: string; query: ViewQuery; ranAt: string; error?: string }
 export interface SavedQuery { id: string; name: string; query: ViewQuery; connectionId?: string }
-export type ErrorCode = "FORBIDDEN" | "NOT_FOUND" | "INVALID_ARGUMENT" | "PASSWORD_REQUIRED" | "QUERY_FAILED";
+export type ErrorCode = "FORBIDDEN" | "NOT_FOUND" | "INVALID_ARGUMENT" | "PASSWORD_REQUIRED" | "AUTH_FAILED" | "AI_NOT_CONFIGURED" | "QUERY_FAILED";
 export interface ApiError { error: { code: ErrorCode; message: string } }
