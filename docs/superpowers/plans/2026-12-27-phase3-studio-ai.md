@@ -407,7 +407,8 @@ Send the user the section and the open (to confirm) points. Do not start Task 6 
 
 **Files:**
 - Create: `packages/ui-core/src/components/ai/*.tsx` (the patterns Task 5 names)
-- Modify: `packages/ui-core/src/index.ts`, `packages/ui-core/package.json`, `packages/studio/src/app/components/studio-sidebar.tsx`, `packages/studio/src/app/App.tsx`, `packages/studio/src/app/shortcuts.ts`
+- Create: the shadcn components those patterns use, in `packages/ui-core/src/components/ui/` (by the CLI)
+- Modify: `packages/ui-core/src/index.ts`, `packages/ui-core/package.json`, `packages/studio/src/app/components/studio-sidebar.tsx`, `packages/studio/src/app/components/connection-bar.tsx` (the drawer toggle), `packages/studio/src/app/App.tsx`, `packages/studio/src/app/shortcuts.ts`
 - Test: `packages/studio/test/shortcuts.test.ts`
 
 **Interfaces:**
@@ -421,11 +422,13 @@ Send the user the section and the open (to confirm) points. Do not start Task 6 
 
 - [ ] **Step 2: Add the patterns**
 
-For each pattern Task 5 names, fetch its page's `.md` (https://ui.shadcn.com/docs/ai-elements/…). Add the shadcn components it uses with `pnpm dlx shadcn@latest add <name>` in `packages/ui-core`, as in phase 2. Copy the pattern into `src/components/ai/`, and fix only its imports to the `ui-core` paths.
+The UX note's §8.2 names them: the AI Elements patterns **Chat, Message, Prompt Input, Tool, Suggestion**, and the shadcn components **Message Scroller, Bubble, Input Group, Trace, Code Block, Collapsible** and Shimmer. Model Selector and Stack Trace are not used.
+
+For each pattern, fetch its page's `.md` (https://ui.shadcn.com/docs/ai-elements/base/…). Add the shadcn components it uses with `pnpm dlx shadcn@latest add <name>` in `packages/ui-core`, as in phase 2. Copy the pattern into `src/components/ai/`, and fix only its imports to the `ui-core` paths. Add Cypher to Code Block's highlighter list; load only the languages used (Cypher, JSON), not Shiki's full bundle. Leave Streamdown's Mermaid and KaTeX plugins out. Record each new package (expected: `streamdown`, `shiki`, `motion`) with its size.
 
 - [ ] **Step 3: The drawer**
 
-`StudioSidebar` changes to `collapsible="offcanvas"`. Remove the icon rail menu. Add a top-bar toggle (lucide `PanelLeft`) with the ⌘B tooltip. Keep `sidebarStartsOpen` and its stored choice.
+`StudioSidebar` changes to `collapsible="offcanvas"`. Remove the icon rail menu. Add a top-bar toggle (lucide `PanelLeft`) at the left of the top bar, with the tooltip "Show or hide the sidebar ⌘B". Keep `sidebarStartsOpen` and its stored choice.
 
 - [ ] **Step 4: Check the size**
 
@@ -447,7 +450,7 @@ git commit -m "feat(ui-core): AI Elements; studio sidebar as a drawer"
 
 **Files:**
 - Create: `packages/studio/src/app/components/assistant-panel.tsx`, `packages/studio/src/app/components/tool-step.tsx`, `packages/studio/src/app/chat.ts`
-- Modify: `packages/studio/src/app/App.tsx`, `packages/studio/src/app/components/query-tab.tsx`, `packages/studio/src/app/api.ts`, `packages/studio/package.json`
+- Modify: `packages/studio/src/app/App.tsx`, `packages/studio/src/app/components/query-tab.tsx`, `packages/studio/src/app/components/results.tsx` (the graph selection, through `ResultView`'s `onSelect`), `packages/studio/src/app/components/connection-bar.tsx` (the Assistant button), `packages/ui-core/src/components/code-editor.tsx` (an `onSelectionChange` callback, for the selection chip), `packages/studio/src/app/api.ts`, `packages/studio/package.json`
 - Test: `packages/studio/test/chat.test.ts`
 
 **Interfaces:**
@@ -457,7 +460,8 @@ git commit -m "feat(ui-core): AI Elements; studio sidebar as a drawer"
 - Produces, in `chat.ts`, pure and tested:
   - `contextFor(tab, selection): ChatContext`, which builds the context from the active tab and the graph selection;
   - `chips(context): { key: keyof ChatContext; label: string }[]`;
-  - `withoutChip(context, key): ChatContext`.
+  - `withoutChip(context, key): ChatContext`;
+  - `stepOf(toolPart): { state: "running" | "done" | "failed"; title: string }`, with the titles of the UX note's §8.4. A tool output of the form `{ error }` is `failed`: the server reports database errors that way.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -465,6 +469,7 @@ In `chat.test.ts`:
 - `contextFor takes the draft, the editor selection, the node and the last error`.
 - `an empty draft gives no draft chip`.
 - `withoutChip removes one field`.
+- `a tool output with an error is a failed step`.
 
 - [ ] **Step 2: Run them and see them fail**
 
@@ -474,12 +479,15 @@ Expected: the new tests fail.
 - [ ] **Step 3: Implement the panel**
 
 - **Wiring.** `useChat` uses `new DefaultChatTransport({ api: "/api/chat", headers: { "X-Studio-Token": token }, body: () => ({ connectionId, context }) })`. Check the v7 transport options in `node_modules/ai/docs/04-ai-sdk-ui/21-transport.mdx`.
-- **One chat per connection.** Keep a `Map<connectionId, chat id>` and pass `id` to `useChat`, so that switching the connection switches the thread.
+- **One chat per connection.** Keep a `Map<connectionId, Chat>` in `App` and pass the chat to `useChat`, so that switching the connection switches the thread, and a chat keeps its messages and its stream while the panel is closed or another connection is shown. Check in the v7 docs that `@ai-sdk/react` offers a `Chat` object for this; passing only an `id` may start the thread over. "New chat" replaces the connection's entry.
+- **Layout.** The panel is the second panel of a horizontal `resizable` group with the main area: default 28, min `"320px"`, max 45, main min 40, kept with `useDefaultLayout({ id: "studio.assistant" })`. Open or closed is kept in `studio.assistantOpen`. Opening it in a window under 1280px wide closes the drawer. Alt+I and the top bar's Assistant button toggle it.
+- **Context chips.** Defaults and removal as the UX note's §8.5: × removes a chip for the next question only.
 - **Tool calls** render as collapsed `Tool` steps (`tool-step.tsx`).
-- **`suggest_query`** renders as a Code Block with "Open in new tab" and "Replace draft". On a write connection with `writes: true`, it adds the note from Task 5.
+- **`suggest_query`** renders as a Code Block with "Open in new tab" (through `OpenTab`, on the chat's connection, title "Assistant", `run: true`) and "Replace draft" (only when the active tab is on that connection; no run). With `writes: true`, on any connection, it shows Task 5's "Not run: this query changes data…" note and only "Open in new tab", which then does not run. With `params`, it shows Task 5's parameters note.
 - **Stop** calls the chat's `stop()`. There is also a counter of tool calls out of `maxToolCalls`.
-- **Errors.** A JSON error before streaming (`AI_NOT_CONFIGURED`, `PASSWORD_REQUIRED`) shows Task 5's wording. `PASSWORD_REQUIRED` goes through the existing password prompt, as other calls do.
-- **"Explain the error"** in a failed query's alert, and **"Explain the plan"** in the editor's toolbar, open the panel and send a fixed prompt with the matching context. Task 5 gives the wording.
+- **Errors.** A JSON error before streaming (`AI_NOT_CONFIGURED`, `PASSWORD_REQUIRED`) shows Task 5's wording, with the server's message verbatim and an "AI settings" button. `PASSWORD_REQUIRED` goes through the existing password prompt, as other calls do, and the question is sent again after it. An error in the stream (a refused key, a provider error) shows its text in an `alert` with "Retry". With no AI settings at all (`GET /api/ai`), the panel shows the "Set up the assistant" state instead of the Suggestions.
+- **Stopped.** After `stop()`, the reply ends with "Stopped."; the cap note comes from the server.
+- **"Explain"** in a failed query's alert, and **"Plan"** in the editor's action row, open the panel and send a fixed prompt with their own context, ignoring the chips. Task 5 gives the wording. "Plan" is hidden when the connection's dialect shows no plans (Relate), and on Memgraph its prompt asks for EXPLAIN, as Memgraph cannot PROFILE inside a transaction.
 - **Write connections.** The panel shows the read-only line from Task 5.
 
 - [ ] **Step 4: Run all tests and commit**
@@ -497,16 +505,18 @@ git commit -m "feat(studio): assistant panel"
 
 **Files:**
 - Create: `packages/studio/src/app/components/ai-settings.tsx`
-- Modify: `packages/studio/src/app/App.tsx`, `packages/studio/src/app/api.ts`
+- Modify: `packages/studio/src/app/App.tsx`, `packages/studio/src/app/api.ts`, `packages/studio/src/app/components/connection-bar.tsx` (the palette entry)
 
 **Interfaces:**
 - Consumes: `GET`/`PUT /api/ai`, `DELETE /api/ai/key/:provider` and `GET /api/ai/models` from Task 3.
 
 - [ ] **Step 1: Implement**
 
-- The dialog opens from the panel's ⚙, from the `AI_NOT_CONFIGURED` state, and from the command palette ("AI settings").
-- **The model.** The list loads when the provider or the Ollama address changes, and free text stays possible. A model with `tools: false` shows Review Focus 5's warning.
-- **The key field** is never filled from the server. It shows where the key is (`keychain`, `session`, `env`, `none`), with "Forget" for a stored key.
+- The dialog opens from the panel's ⚙, from every "AI settings" button of Task 5's states, and from the command palette ("AI settings…" under Actions). Its wording is the UX note's §8.8.
+- **The model.** A combobox from `popover` + `command`, not AI Elements' Model Selector, which takes no free text. The list loads when the provider changes or the Ollama address loses focus, and free text stays possible. A list that fails shows its `error` with "You can still type a model name." A model with `tools: false` shows Review Focus 5's warning.
+- **The max tool calls** is a number field, 1–50; outside that range Save is disabled.
+- **The subscription note** for Claude and ChatGPT links `https://console.anthropic.com/settings/keys` and `https://platform.openai.com/api-keys`.
+- **The key field** is never filled from the server. It shows where the key is (`keychain`, `session`, `env`, `none`), with "Forget" for a stored key (keychain or session). An empty field on Save keeps the current key.
 - After a save, a key that was meant to be remembered but landed in the session gets the same toast as connection passwords ("Could not use the keychain…").
 
 - [ ] **Step 2: Typecheck, build and commit**
