@@ -20,6 +20,9 @@
     "@mcp-graph-explorer/normalizer": "workspace:*",
     "zod": "^4.6.7"
   },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "^2.1.3"
+  },
   "devDependencies": {
     "@mcp-graph-explorer/ui-core": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
