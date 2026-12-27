@@ -579,3 +579,60 @@ git commit -m "docs: assistant in README and roadmap; agent integration tests"
 - [ ] **Step 7 (controller): the phase summary**
 
 The controller, not the implementer, gives the user the summary the roadmap asks for: what was done, deviations, open questions, how to test by hand.
+
+---
+
+### Task 10: The ontology per connection, and `get_ontology` for the agent
+
+The MCP server offers `get_ontology` when `GRAPH_ONTOLOGY` points at a file that says what the graph means (README, "Telling the model what the graph means"; `packages/core/src/ontology.ts`; `packages/server/src/server.ts`). The studio has several connections, each its own graph, so the file is set per connection. The user added this task on 2026-12-27.
+
+**Files:**
+- Modify: `packages/studio/src/api.ts`, `packages/studio/src/server/routes.ts` (settings schema), `packages/studio/src/server/agent/tools.ts`, `packages/studio/src/server/agent/instructions.ts`, `packages/studio/src/server/agent/agent.ts` if the tool set is built there, `packages/studio/src/app/components/connection-form.tsx`, `README.md`, `docs/superpowers/specs/2026-12-27-studio-ux-design.md`
+- Test: `packages/studio/test/agent.test.ts`, `packages/studio/test/api.test.ts`
+
+**Interfaces:**
+- Consumes: `readOntology(path): OntologyFile` from `core`, which re-reads the file, caps it at 256 KB, and gives `format` as `"json"` or `"text"`.
+- Produces:
+  - Both kinds of `ConnectionSettings` (`bolt` and `relate`) gain `ontology?: string`, an absolute file path. Only the path is stored in `studio.json`, never the file's content. An empty string from the form is sent as absent, like `database`.
+  - The agent tool `get_ontology()` is in the tool set **only** when the connection has `ontology`. It returns `{ source, modified, format, ontology }` exactly as the MCP server does: `ontology` is the parsed JSON when `format` is `"json"`, and the text otherwise. A read error goes back to the model as `{ error }`, like every other tool.
+  - The tool description and the instructions sentence are copied from `packages/server/src/server.ts`:
+    - the `get_ontology` description;
+    - the `instructions` prefix: "Call get_ontology and get_schema before writing Cypher: get_schema gives the shape, get_ontology gives what the shape means, and several relationship types in this graph cannot be told apart by shape alone."
+  - The `get_schema` description gains the same ontology clause as in the MCP server when the connection has one.
+
+    Move the shared text into `core` as exported constants, for example `ONTOLOGY_TOOL_DESCRIPTION` and `ONTOLOGY_INSTRUCTION`, so the server and the studio cannot drift apart. The MCP server's behaviour and text must stay byte-identical.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `agent.test.ts`, use `MockLanguageModelV4`:
+- `without an ontology the agent has no get_ontology`: the tools the mock receives in its first call do not include `get_ontology`.
+- `with an ontology the agent reads it`: write a temp JSON file and set `ontology` on the connection. The mock calls `get_ontology`, and the tool output's `ontology` equals the parsed file. The instructions the mock receives contain "Call get_ontology and get_schema".
+- `a changed ontology file is read again`: change the file between two `get_ontology` calls in one run. The second output has the new content.
+- `an ontology over 256 KB goes back to the model as an error`: the tool output has an `error` that mentions the limit.
+
+In `api.test.ts`:
+- `a connection keeps its ontology path, not the file`: `studio.json` contains the path and not a marker string from the file's content.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `pnpm vitest run packages/studio/test/agent.test.ts packages/studio/test/api.test.ts`
+Expected: the new tests fail.
+
+- [ ] **Step 3: Implement**
+
+- **Form.** An optional field "Ontology file" for both connection kinds, with the description "A file that says what the graph's labels and relationships mean. The assistant reads it before writing Cypher." There is no file picker, because the browser cannot give a real path; the user types or pastes the path.
+- **Saving.** On save, the server checks that the path exists and is a file (`statSync`). If not, it answers `INVALID_ARGUMENT` "No file at <path>.". The size is checked when the file is read, as in the MCP server.
+
+- [ ] **Step 4: Docs**
+
+- **README:** in the assistant section, a short paragraph that the assistant reads a connection's ontology file when one is set, pointing to "Telling the model what the graph means".
+- **UX note:** add to §8 the form field and the fact that the assistant's step list shows "Read the ontology". Add that title to the tool titles in `chat.ts`, with its test.
+
+- [ ] **Step 5: Run all tests and commit**
+
+Run: `pnpm typecheck && pnpm test && pnpm smoke`
+Expected: PASS. The MCP server's tests are unchanged and pass.
+
+```bash
+git commit -m "feat(studio): ontology per connection; get_ontology for the assistant"
+```
