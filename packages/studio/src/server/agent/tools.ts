@@ -1,7 +1,10 @@
 import {
+  ONTOLOGY_SCHEMA_CLAUSE,
+  ONTOLOGY_TOOL_DESCRIPTION,
   checkReadOnly,
   explainQuery,
   queryData,
+  readOntologyAnswer,
   readSchema,
   runCypher,
   summarize,
@@ -24,13 +27,15 @@ async function reporting<T>(work: () => Promise<T>): Promise<T | { error: string
 }
 
 /** The assistant's tools. They only read, also on a write connection: guardReads refuses the rest. */
-export function graphTools(runner: QueryRunner, adapter: DialectAdapter): ToolSet {
-  return {
+export function graphTools(runner: QueryRunner, adapter: DialectAdapter, ontology?: string): ToolSet {
+  const tools: ToolSet = {
     get_schema: tool({
       description:
         `Labels with node counts, property types and example values, indexes, and which labels each relationship ` +
         `connects, in the ${adapter.name} graph database. \`notes\` says if something may be missing. ` +
-        "Call this before writing Cypher for an unfamiliar database.",
+        "Call this before writing Cypher for an unfamiliar database. " +
+        "This is introspected from the data: it reports the shape of the graph and cannot report what the shape " +
+        (ontology ? `means.${ONTOLOGY_SCHEMA_CLAUSE}` : "means."),
       inputSchema: z.object({}),
       execute: () => reporting(() => readSchema(runner, adapter)),
     }),
@@ -72,4 +77,13 @@ export function graphTools(runner: QueryRunner, adapter: DialectAdapter): ToolSe
       execute: (input) => reporting(async () => ({ plan: await explainQuery(runner, adapter, input) })),
     }),
   };
+  // Only offered when there is one: a tool that answers "nothing is documented" teaches the model to stop asking.
+  if (ontology) {
+    tools.get_ontology = tool({
+      description: ONTOLOGY_TOOL_DESCRIPTION,
+      inputSchema: z.object({}),
+      execute: () => reporting(async () => readOntologyAnswer(ontology)),
+    });
+  }
+  return tools;
 }

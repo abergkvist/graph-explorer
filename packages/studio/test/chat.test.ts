@@ -38,4 +38,10 @@ describe("tool steps", () => {
     expect(stepOf(done)).toEqual({ state: "done", title: "Queried: MATCH (s:Sttion) RETURN s · 2 rows" });
     expect(stepOf({ ...part, state: "input-available" }, true).state).toBe("failed");
   });
+
+  it("get_ontology reads as \"Read the ontology\"", () => {
+    const part = { type: "tool-get_ontology", state: "output-available", input: {}, output: { ontology: {} } };
+    expect(stepOf(part).title).toBe("Read the ontology");
+    expect(stepOf({ ...part, output: { error: "too big" } })).toEqual({ state: "failed", title: "Could not read the ontology" });
+  });
 });

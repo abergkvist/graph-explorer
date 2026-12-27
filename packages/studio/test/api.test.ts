@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -131,6 +131,21 @@ describe("AI settings API", () => {
 });
 
 describe("studio API", () => {
+  it("a connection keeps its ontology path, not the file", async () => {
+    const port = await start();
+    const file = join(dir, "ontology.txt");
+    writeFileSync(file, "marker-ontology-content");
+    const saved = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: file }) });
+    expect(saved.status).toBe(200);
+    const stored = readFileSync(join(dir, "studio.json"), "utf8");
+    expect(stored).toContain(file);
+    expect(stored).not.toContain("marker-ontology-content");
+
+    const missing = await call(port, "POST", "/api/connections", { settings: bolt({ ontology: join(dir, "nope.txt") }) });
+    expect(missing.status).toBe(400);
+    expect(missing.text).toContain("No file at");
+  });
+
   it("never returns or stores a password", async () => {
     const port = await start();
     const { id } = await create(port, bolt(), { password: "s3cret-pw", remember: false });

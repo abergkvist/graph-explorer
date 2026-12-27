@@ -2,8 +2,8 @@ import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
 
 export type AccessMode = "read" | "write";
 export type ConnectionSettings =
-  | { kind: "bolt"; name: string; uri: string; user: string; database?: string; dialect: string; accessMode: AccessMode }
-  | { kind: "relate"; name: string; store: string };
+  | { kind: "bolt"; name: string; uri: string; user: string; database?: string; dialect: string; accessMode: AccessMode; ontology?: string }
+  | { kind: "relate"; name: string; store: string; ontology?: string };
 /** `password` says where it is kept, never what it is. */
 export type Connection = ConnectionSettings & { id: string; password: "keychain" | "session" | "none" };
 export interface HistoryEntry { id: string; connectionId: string; query: ViewQuery; ranAt: string; error?: string }

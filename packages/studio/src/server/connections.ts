@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import {
   adapterFor,
   createRelateRunner,
@@ -24,6 +25,14 @@ export interface Connections {
   use(id: string): Promise<Used>;
   closeAll(): Promise<void>;
 }
+
+const isFile = (path: string) => {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+};
 
 export const defaultMakeRunner: MakeRunner = (settings, password) =>
   settings.kind === "relate"
@@ -75,6 +84,9 @@ export function createConnections(store: Store, secrets: Secrets, makeRunner: Ma
     async save(settings, id, password) {
       if (settings.kind === "bolt" && !Object.hasOwn(dialects, settings.dialect)) {
         throw new ApiFailure("INVALID_ARGUMENT", `Unknown dialect "${settings.dialect}". Use one of: ${Object.keys(dialects).join(", ")}.`);
+      }
+      if (settings.ontology !== undefined && !isFile(settings.ontology)) {
+        throw new ApiFailure("INVALID_ARGUMENT", `No file at ${settings.ontology}.`);
       }
       if (id !== undefined) find(id);
       const saved = store.saveConnection(settings, id);

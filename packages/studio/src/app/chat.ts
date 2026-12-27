@@ -62,6 +62,7 @@ const TITLES: Record<string, (part: ToolPart) => Record<StepState, string>> = {
     done: `Read the schema · ${plural((output as { labels?: unknown[] } | undefined)?.labels?.length ?? 0, "label")}`,
     failed: "Could not read the schema",
   }),
+  get_ontology: () => ({ running: "Reading the ontology", done: "Read the ontology", failed: "Could not read the ontology" }),
   query_cypher: ({ input, output }) => ({ running: `Querying: ${short(input)}`, done: `Queried: ${short(input)} · ${rows(output)}`, failed: `Query failed: ${short(input)}` }),
   explain_query: ({ input }) => ({ running: `Planning: ${short(input)}`, done: `Plan: ${short(input)}`, failed: `Plan failed: ${short(input)}` }),
 };

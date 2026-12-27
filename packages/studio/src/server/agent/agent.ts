@@ -22,7 +22,7 @@ export function createGraphAgent(options: {
   const agent = new ToolLoopAgent({
     model: options.model,
     instructions: instructions(options.adapter, options.settings, options.context),
-    tools: graphTools(options.runner, options.adapter),
+    tools: graphTools(options.runner, options.adapter, options.settings.ontology),
     stopWhen: toolCallCap,
   });
   // capped: whether the run ended because it used up maxToolCalls.

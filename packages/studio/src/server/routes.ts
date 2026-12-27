@@ -35,8 +35,9 @@ const settingsSchema = z.discriminatedUnion("kind", [
     database: z.string().min(1).optional(),
     dialect: z.string(),
     accessMode: z.enum(["read", "write"]).default("read"),
+    ontology: z.string().min(1).optional(),
   }),
-  z.object({ kind: z.literal("relate"), name: z.string().min(1), store: z.string().min(1) }),
+  z.object({ kind: z.literal("relate"), name: z.string().min(1), store: z.string().min(1), ontology: z.string().min(1).optional() }),
 ]);
 const saveBody = z.object({ settings: settingsSchema, password: z.string().optional(), remember: z.boolean().default(false) });
 const passwordBody = z.object({ password: z.string(), remember: z.boolean().default(false) });

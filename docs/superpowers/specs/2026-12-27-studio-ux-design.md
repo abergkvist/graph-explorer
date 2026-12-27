@@ -457,3 +457,9 @@ Opened from the panel's `[⚙]`, from the "AI settings" buttons of §8.4, and fr
 | Subscription note | "A Claude subscription is not an API key. Create a key at console.anthropic.com/settings/keys." / "A ChatGPT subscription is not an API key. Create a key at platform.openai.com/api-keys." | The address is a link (`https://…`, opens in a new tab). Only for its provider |
 | Max tool calls | label "Tool calls per question" · description "The assistant stops after this many and says so. 1–50." | `input type="number"`, default 20; outside 1–50, the field shows "Choose a number from 1 to 50." and Save is disabled |
 | Buttons | "Cancel" · "Save" | Save is disabled until a model is chosen. After it, toast "AI settings saved" |
+
+### 8.9 The ontology per connection
+
+The connection form (both kinds) has an optional field "Ontology file", placeholder `/path/to/ontology.json`, description "A file that says what the graph's labels and relationships mean. The assistant reads it before writing Cypher." There is no file picker, because the browser cannot give a real path. An empty field is sent as absent. Save checks that the path is a file and otherwise says "No file at <path>." Only the path is stored.
+
+With an ontology the assistant has a `get_ontology` tool, and its step list shows "Read the ontology" (failed: "Could not read the ontology"). Without one the tool does not exist.

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -61,7 +61,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function start(options: { model?: MockLanguageModelV4; ai?: AiSettings | null; accessMode?: AccessMode; failFirst?: boolean }) {
+async function start(options: { model?: MockLanguageModelV4; ai?: AiSettings | null; accessMode?: AccessMode; failFirst?: boolean; ontology?: string }) {
   const store = openStore(dir, []);
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   let failures = options.failFirst ? 1 : 0;
@@ -83,7 +83,7 @@ async function start(options: { model?: MockLanguageModelV4; ai?: AiSettings | n
   });
   if (options.ai !== null) store.saveAi(options.ai ?? { provider: "anthropic", model: "test", maxToolCalls: 20 });
   const { id } = await connections.save(
-    { kind: "bolt", name: "db", uri: "bolt://localhost:7687", user: "neo4j", dialect: "neo4j", accessMode: options.accessMode ?? "read" },
+    { kind: "bolt", name: "db", uri: "bolt://localhost:7687", user: "neo4j", dialect: "neo4j", accessMode: options.accessMode ?? "read", ...(options.ontology ? { ontology: options.ontology } : {}) },
     undefined,
     { value: "pw", remember: false },
   );
@@ -241,5 +241,53 @@ describe("POST /api/chat", () => {
     const { text, chunks } = await chat(port, question(id));
     expect(chunks.some((c) => c.type === "error")).toBe(true);
     expect(text).not.toContain(KEY);
+  });
+
+  describe("the ontology", () => {
+    const toolNames = (model: MockLanguageModelV4) => model.doStreamCalls[0]!.tools?.map((t) => t.name);
+
+    it("without an ontology the agent has no get_ontology", async () => {
+      const model = scripted([() => say("hi")]);
+      const { port, id } = await start({ model });
+      await chat(port, question(id));
+      expect(toolNames(model)).not.toContain("get_ontology");
+      expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).not.toContain("Call get_ontology and get_schema");
+    });
+
+    it("with an ontology the agent reads it", async () => {
+      const file = join(dir, "ontology.json");
+      writeFileSync(file, JSON.stringify({ Train: "a vehicle" }));
+      const model = scripted([() => callTool("get_ontology", {}), () => say("ok")]);
+      const { port, id } = await start({ model, ontology: file });
+      const { chunks } = await chat(port, question(id));
+      expect(toolNames(model)).toContain("get_ontology");
+      expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("Call get_ontology and get_schema");
+      expect(outputs(chunks)[0]).toMatchObject({ source: file, format: "json", ontology: { Train: "a vehicle" } });
+    });
+
+    it("a changed ontology file is read again", async () => {
+      const file = join(dir, "ontology.json");
+      writeFileSync(file, JSON.stringify({ v: 1 }));
+      const model = scripted([
+        () => callTool("get_ontology", {}),
+        () => {
+          writeFileSync(file, JSON.stringify({ v: 2 }));
+          return callTool("get_ontology", {});
+        },
+        () => say("ok"),
+      ]);
+      const { port, id } = await start({ model, ontology: file });
+      const { chunks } = await chat(port, question(id));
+      expect(outputs(chunks).map((o) => o.ontology)).toEqual([{ v: 1 }, { v: 2 }]);
+    });
+
+    it("an ontology over 256 KB goes back to the model as an error", async () => {
+      const file = join(dir, "big.txt");
+      writeFileSync(file, "x".repeat(256 * 1024 + 1));
+      const model = scripted([() => callTool("get_ontology", {}), () => say("ok")]);
+      const { port, id } = await start({ model, ontology: file });
+      const { chunks } = await chat(port, question(id));
+      expect(outputs(chunks)[0].error).toMatch(/limit/);
+    });
   });
 });

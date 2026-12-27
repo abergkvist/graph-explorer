@@ -383,6 +383,10 @@ tab** runs it in a tab, **Replace draft** puts it in your editor. A failed query
 button, and the editor a **Plan** button (not for Relate, which shows no plans). There is one chat per
 connection, kept in the page's memory only: a reload starts empty.
 
+If the connection has an **Ontology file** (set in the connection form: a path you type, since the
+browser cannot give one), the assistant also reads it, and again whenever it changes, before it writes
+Cypher. See [Telling the model what the graph means](#telling-the-model-what-the-graph-means).
+
 ### AI configuration
 
 Open the AI settings from the panel's ⚙ or from the palette, choose a provider and a model, and save.
