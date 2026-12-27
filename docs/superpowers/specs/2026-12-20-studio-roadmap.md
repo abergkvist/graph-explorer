@@ -55,6 +55,8 @@ Chosen: the `studio` subcommand, port 7400 (7474 is Neo4j Browser in the compose
 Multi-provider agent loop on the studio server reusing `core`'s tool implementations; dialect-aware system prompt;
 retry on query errors; selection-based help; EXPLAIN/PROFILE help; streaming and cancel. Keys never reach the browser.
 
+Chosen: AI SDK 7 on the server and AI Elements (shadcn) in the app; Claude, ChatGPT (OpenAI API) and Ollama, with model lists fetched from the provider; the agent only reads, also on a write connection, and hands write queries to the user; one chat per connection, in the browser's memory only. The plan is `docs/superpowers/plans/2026-12-27-phase3-studio-ai.md`.
+
 ## Phase 4 – Not part of this task
 VS Code extension (studio UI in a webview plus the MCP server); investigate `vscode.lm`. Desktop packaging (Tauri).
 

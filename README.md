@@ -368,11 +368,44 @@ in that file, see [Security](#studio-1).
 | ⌥W | Alt+W | Close the active tab |
 | ⌃1 … ⌃9 | Alt+1 … Alt+9 | Go to tab 1–9, focus in its editor |
 | ⌥K | Alt+K | Open the palette: connections, open tabs, actions |
+| ⌥I | Alt+I | Open the assistant with focus in its prompt, or close it when focus is there |
 | ⌘B | Ctrl+B | Show or hide the sidebar |
 | Esc | Esc | Close a popover, dialog or the palette |
 
 On macOS the tabs are ⌃1–9, not ⌥1–9, because Option+digit types `@ $ | [ ] { }` on Swedish and
 German layouts, which Cypher needs. The ⌨ button in the studio shows the list for your platform.
+
+### Assistant
+
+The assistant (✦ Assistant, ⌥I / Alt+I) answers questions about the active connection's graph. It
+reads the schema, runs read-only queries to explore, and hands you the query it used: **Open in new
+tab** runs it in a tab, **Replace draft** puts it in your editor. A failed query has an **Explain**
+button, and the editor a **Plan** button (not for Relate, which shows no plans). There is one chat per
+connection, kept in the page's memory only: a reload starts empty.
+
+### AI configuration
+
+Open the AI settings from the panel's ⚙ or from the palette, choose a provider and a model, and save.
+The model list comes from the provider; you can also type a model name.
+
+| Provider | Needs | Environment variable |
+|---|---|---|
+| Claude (Anthropic API) | an API key from [console.anthropic.com](https://console.anthropic.com/settings/keys) | `ANTHROPIC_API_KEY` |
+| ChatGPT (OpenAI API) | an API key from [platform.openai.com](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` |
+| Ollama (local) | Ollama running, by default at `http://localhost:11434`; no key | |
+
+A Claude or ChatGPT subscription is not an API key: the API is billed on its own. A key you paste is
+kept in the OS keychain if you tick "Remember in keychain", otherwise until the studio stops. Without
+a stored key the studio uses the environment variable, read when it starts.
+
+With Ollama, the model must be able to call tools. `ollama show <model>` lists `tools` under
+Capabilities, and the settings warn about a model that cannot. Llama 3.1 and later, Qwen 3, Mistral
+Small 3 and Gemma 4 can, for example. Small local models often answer in text without handing you a
+query, so the suggested query may be missing.
+
+The assistant stops after the number of tool calls set in the settings (default 20, 1 to 50) and says
+so. When the model asks for several tools at once in its last step, they all run, so a question can
+pass the limit by those few calls. A question is aborted after 3 minutes.
 
 ## Security
 
@@ -458,6 +491,24 @@ client may keep with the conversation (Claude Desktop does).
   queries from the editor are committed, and the studio shows it with a red frame, a red Run button
   and a "Write mode" badge. Relate connections are always read-only. Read connections use the same
   check before sending as the MCP server.
+
+### Studio assistant
+
+- **The assistant only reads**, also on a write connection. Its queries use the check before sending,
+  and a query that changes data is refused before the database sees it. A change it suggests is not
+  run: it opens in a tab without running, and you press Run.
+- **Keys stay in the studio server.** They are never sent to the browser, written to `studio.json` or
+  logged, and an error from the provider is shown without the key. The browser only learns where a
+  key is kept.
+- **Limits.** The [limits](#limits) of the MCP server apply to every query the assistant runs, and it
+  has a cap on tool calls and a 3 minute timeout per question, see
+  [AI configuration](#ai-configuration). Stop, or closing the page, ends the run.
+- **What is sent to the provider:** the schema, with example values; the data of the queries the
+  assistant runs (up to 100 nodes, 100 relationships and 20,000 characters per call), the query plans
+  it asks for, and summaries of the queries it suggests (including up to 50 table rows); the chat so far; and with each question its context: the active tab's
+  query, the editor selection, the selected node (id, labels and caption) and the last query error.
+  With Ollama this stays on your machine; with Claude and ChatGPT it goes to Anthropic or OpenAI.
+- Memgraph cannot PROFILE inside a transaction, so the assistant gets only EXPLAIN plans there.
 
 ## Limits
 
