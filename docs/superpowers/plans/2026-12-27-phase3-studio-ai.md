@@ -636,3 +636,44 @@ Expected: PASS. The MCP server's tests are unchanged and pass.
 ```bash
 git commit -m "feat(studio): ontology per connection; get_ontology for the assistant"
 ```
+
+---
+
+### Task 11: The last successful query as a fallback suggestion
+
+The live test in Task 9 found that small local models (gemma4:12b, qwen3.5:9b-mlx, qwen3:8b) read the graph and answer correctly, but never call `suggest_query`. The user then gets no query to open in a tab. The user chose this fallback on 2026-12-28, instead of forcing the tool call.
+
+**Files:**
+- Modify: `packages/studio/src/app/chat.ts`, `packages/studio/src/app/components/assistant-panel.tsx`, `docs/superpowers/specs/2026-12-27-studio-ux-design.md` (§8.4), and `README.md` (the warning Task 9 wrote about small models)
+- Test: `packages/studio/test/chat.test.ts`
+
+**Interfaces:**
+- Produces: `fallbackQuery(parts): ViewQuery | undefined` in `chat.ts`. It takes the parts of one assistant message, in the shape `useChat` gives. It returns `undefined` when the message has a `suggest_query` tool part. Otherwise it returns the input of the **last** `query_cypher` part whose output has no `error`, as `{ answer_query: query, params }`. When there is none, it returns `undefined`.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `chat.test.ts`:
+- `fallbackQuery is the last query_cypher that worked`: two successful `query_cypher` parts give the second one's query.
+- `fallbackQuery skips failed queries`: a later failed part (`output.error`) is passed over for the earlier one that worked.
+- `fallbackQuery is undefined when the agent suggested a query`.
+- `fallbackQuery is undefined without a successful query`.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `pnpm vitest run packages/studio/test/chat.test.ts`
+Expected: the new tests fail.
+
+- [ ] **Step 3: Implement**
+
+When an assistant message is **finished** (not while it streams) and `fallbackQuery` gives a query, render it below the answer with the same block and buttons as a suggested read query. The block's title is "Last query the assistant ran", in place of "Suggested query". "Open in new tab" runs it, as for a suggested read query. Nothing is run again in the panel. A message that has a suggestion shows only the suggestion.
+
+Add the state to §8.4 with its wording. In the README, change the small-model warning to say that the panel then shows the last query the assistant ran.
+
+- [ ] **Step 4: Run all tests and commit**
+
+Run: `pnpm typecheck && pnpm test && pnpm build`
+Expected: PASS.
+
+```bash
+git commit -m "feat(studio): show the last query the assistant ran when it suggests none"
+```
