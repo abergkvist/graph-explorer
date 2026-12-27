@@ -6,7 +6,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
   // Notices for the libraries inside the HTML; the server package ships them.
-  build: { license: { fileName: "licenses.md" } },
+  build: { outDir: "dist/app", license: { fileName: "licenses.md" } },
   // One React for the studio and ui-core.
   resolve: { dedupe: ["react", "react-dom"] },
 });
