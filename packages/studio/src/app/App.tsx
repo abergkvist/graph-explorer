@@ -34,6 +34,8 @@ export type OpenTabOptions = { connectionId: string; draft: string; title?: stri
 export type OpenTab = (options: OpenTabOptions) => void;
 
 const mac = isMacPlatform();
+/** Open modals; the palette is a popover and keeps the shortcuts. */
+const MODALS = '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]';
 const keys = keyLabels(mac);
 
 type FormState = { connection?: Connection } | undefined;
@@ -135,10 +137,14 @@ export function App() {
       const shortcut = shortcutFor(event, mac);
       const state = tabsRef.current;
       const { active, openTab } = latest.current;
-      if (!shortcut || !state || !active) return;
+      // Behind a modal (connection form, password prompt, shortcut list) the keys belong to the modal.
+      if (!shortcut || !state || !active || document.querySelector(MODALS)) return;
       event.preventDefault();
       if (shortcut.type === "newTab") openTab({ connectionId: active.id, draft: "" });
-      else if (shortcut.type === "closeTab") setFocusTab(apply({ type: "close", id: state.activeId })?.activeId);
+      else if (shortcut.type === "closeTab") {
+        // Holding Alt+W must not close one tab after another.
+        if (!event.repeat) setFocusTab(apply({ type: "close", id: state.activeId })?.activeId);
+      }
       else if (shortcut.type === "tab") {
         if (state.tabs[shortcut.index]) setFocusTab(apply({ type: "activateIndex", index: shortcut.index })?.activeId);
       } else {

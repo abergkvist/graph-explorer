@@ -34,7 +34,7 @@ export function QueryTabs({
   connections: Connection[];
   theme: Theme;
   namesKey: number;
-  /** Runs that tab's draft once per new value, e.g. after a click on a label. */
+  /** Runs that tab's draft once per new object, e.g. after a click on a label. */
   runRequest?: { tabId: string };
   /** The tab whose editor gets focus once it is shown. */
   focusTab?: string;
@@ -80,7 +80,11 @@ export function QueryTabs({
     latest.current.onRan(tab.connectionId, query);
   }, []);
 
+  // Each request runs once: one left over from before a remount (e.g. after all connections were deleted) is not run again.
+  const handledRun = useRef(runRequest);
   useEffect(() => {
+    if (runRequest === handledRun.current) return;
+    handledRun.current = runRequest;
     const tab = runRequest && state.tabs.find((t) => t.id === runRequest.tabId);
     if (tab) void run(tab, tab.draft);
   }, [runRequest]);
