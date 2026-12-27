@@ -109,7 +109,8 @@ export function AiSettings({ onClose, onSaved }: { onClose(): void; onSaved(stat
   }, []);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      {/* Scrolls in a short window: the Claude form is taller than 1024×700 leaves. */}
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         {state ? (
           <SettingsForm state={state} onClose={onClose} onSaved={onSaved} onState={setState} />
         ) : (

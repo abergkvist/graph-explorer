@@ -413,7 +413,8 @@ export function App() {
       <PasswordPrompt connections={connections ?? []} onStored={() => void reload()} />
       {aiSettingsOpen && <AiSettings onClose={() => setAiSettingsOpen(false)} onSaved={setAi} />}
       <ShortcutList open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      <Toaster theme={theme} />
+      {/* At the bottom they cover the assistant's Send button or a dialog's buttons in a short window. */}
+      <Toaster theme={theme} position="top-center" />
     </TooltipProvider>
   );
 }

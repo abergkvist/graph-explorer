@@ -96,7 +96,8 @@ function SuggestedQueryBlock({ suggestion, connection, replaceable, openTab }: {
           </span>
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">{summary}</p>
+        // The summary has one fact per line.
+        <p className="text-xs whitespace-pre-line text-muted-foreground">{summary}</p>
       )}
       {query.params && Object.keys(query.params).length > 0 && (
         <p className="text-xs text-muted-foreground">Uses parameters, which tabs do not keep yet. Put the values in the query before you run it.</p>
@@ -212,7 +213,16 @@ export function AssistantPanel({
 
   const last = messages.at(-1);
   const toolCalls = last?.role === "assistant" ? last.parts.filter(isToolUIPart).length : 0;
-  const thinking = streaming && (last?.role !== "assistant" || last.parts.every((p) => p.type === "step-start" || (p.type === "text" && !p.text)));
+  // Whenever the model works with nothing new to show: before the first part, after a finished tool call, and while
+  // it reasons (reasoning is not shown).
+  const tail = last?.role === "assistant" ? last.parts.at(-1) : undefined;
+  const thinking =
+    streaming &&
+    (!tail ||
+      tail.type === "step-start" ||
+      tail.type === "reasoning" ||
+      (tail.type === "text" && !tail.text) ||
+      (isToolUIPart(tail) && (tail.state === "output-available" || tail.state === "output-error")));
   const shownError = error && failure(error);
 
   return (
