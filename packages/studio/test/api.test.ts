@@ -1,0 +1,211 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { request, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { guardReads, type QueryRunner, type RunResult } from "@mcp-graph-explorer/core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ConnectionSettings } from "../src/api.ts";
+import { createConnections } from "../src/server/connections.ts";
+import { createHttpServer } from "../src/server/http.ts";
+import { studioRoutes } from "../src/server/routes.ts";
+import { createSecrets } from "../src/server/secrets.ts";
+import { openStore } from "../src/server/store.ts";
+
+const token = "test-token";
+const bolt = (extra: Partial<Extract<ConnectionSettings, { kind: "bolt" }>> = {}): ConnectionSettings => ({
+  kind: "bolt", name: "db", uri: "bolt://localhost:7687", user: "neo4j", dialect: "neo4j", accessMode: "read", ...extra,
+});
+
+let dir: string;
+let server: Server | undefined;
+let made: { settings: ConnectionSettings; password: string; calls: { cypher: string; write?: boolean }[]; closed: boolean }[];
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "studio-api-"));
+  made = [];
+});
+afterEach(async () => {
+  const s = server;
+  server = undefined;
+  if (s) await new Promise<void>((resolve) => s.close(() => resolve()));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function start(): Promise<number> {
+  const store = openStore(dir, []);
+  const secrets = createSecrets(() => Promise.reject(new Error("none")));
+  const connections = createConnections(store, secrets, (settings, password) => {
+    const record = { settings, password, calls: [] as { cypher: string; write?: boolean }[], closed: false };
+    made.push(record);
+    const inner: QueryRunner = {
+      accessMode: settings.kind === "bolt" ? settings.accessMode : "read",
+      async run(cypher, _params, _max, write): Promise<RunResult> {
+        record.calls.push({ cypher, write });
+        if (cypher.includes("FAIL")) throw new Error("syntax error");
+        return { keys: ["a"], rows: [[1]], truncated: false, changes: write ? { nodesCreated: 1 } : undefined };
+      },
+      runShow: async () => ({ keys: [], rows: [], truncated: false }),
+      close: async () => {
+        record.closed = true;
+      },
+    };
+    return guardReads(inner);
+  });
+  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store) });
+  await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+  return (server.address() as AddressInfo).port;
+}
+
+function call(port: number, method: string, path: string, body?: unknown) {
+  return new Promise<{ status: number; text: string; json: any }>((resolve, reject) => {
+    const headers: Record<string, string> = { host: `127.0.0.1:${port}`, "x-studio-token": token };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const req = request({ host: "127.0.0.1", port, method, path, headers }, (res) => {
+      let text = "";
+      res.on("data", (c) => (text += c));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, text, json: text ? JSON.parse(text) : undefined }));
+    });
+    req.on("error", reject);
+    req.end(body === undefined ? undefined : JSON.stringify(body));
+  });
+}
+
+const create = async (port: number, settings: ConnectionSettings, extra: object = {}) =>
+  (await call(port, "POST", "/api/connections", { settings, ...extra })).json as { id: string };
+const query = (port: number, id: string, answer_query: string) =>
+  call(port, "POST", `/api/connections/${id}/query`, { query: { answer_query } });
+
+describe("studio API", () => {
+  it("never returns or stores a password", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt(), { password: "s3cret-pw", remember: false });
+    const list = await call(port, "GET", "/api/connections");
+    const failing = await query(port, id, "FAIL");
+    const created = await call(port, "POST", "/api/connections", { settings: bolt(), password: "s3cret-pw" });
+    for (const text of [list.text, failing.text, created.text, readFileSync(join(dir, "studio.json"), "utf8")]) {
+      expect(text).not.toContain("s3cret-pw");
+    }
+    expect(list.json[0].password).toBe("session");
+    expect(made[0].password).toBe("s3cret-pw");
+
+    const before = readFileSync(join(dir, "studio.json"), "utf8");
+    const userinfo = await call(port, "POST", "/api/connections", { settings: { ...bolt(), uri: "neo4j+s://neo4j:uri-pw@host" } });
+    expect(userinfo.status).toBe(400);
+    expect(userinfo.text).not.toContain("uri-pw");
+    expect(readFileSync(join(dir, "studio.json"), "utf8")).toBe(before);
+  });
+
+  it("asks for a password it does not have", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt());
+    const first = await query(port, id, "RETURN 1");
+    expect(first.status).toBe(401);
+    expect(first.json.error.code).toBe("PASSWORD_REQUIRED");
+    expect((await call(port, "POST", `/api/connections/${id}/password`, { password: "pw", remember: false })).status).toBe(200);
+    expect((await query(port, id, "RETURN 1")).status).toBe(200);
+  });
+
+  it("rejects a write on a read connection before it reaches the database", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "" }));
+    const res = await query(port, id, "CREATE (n) RETURN n");
+    expect(res.status).toBe(422);
+    expect(res.json.error.message).toContain("read-only");
+    expect(made[0].calls.some((c) => c.cypher.includes("CREATE"))).toBe(false);
+  });
+
+  it("commits a write on a write connection", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "", accessMode: "write" }));
+    const res = await query(port, id, "CREATE (n) RETURN n");
+    expect(res.status).toBe(200);
+    expect(res.json.meta.changes).toEqual({ nodesCreated: 1 });
+    expect(made[0].calls.find((c) => c.cypher.includes("CREATE"))?.write).toBe(true);
+  });
+
+  it("uses new settings after an edit", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "" }));
+    await query(port, id, "RETURN 1");
+    const put = await call(port, "PUT", `/api/connections/${id}`, { settings: bolt({ user: "", uri: "bolt://other:7687", accessMode: "write" }) });
+    expect(put.status).toBe(200);
+    await query(port, id, "RETURN 1");
+    expect(made).toHaveLength(2);
+    expect(made[0].closed).toBe(true);
+    expect(made[1].settings).toMatchObject({ uri: "bolt://other:7687", accessMode: "write" });
+  });
+
+  it("records history, failures too", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "" }));
+    await query(port, id, "RETURN 1");
+    await query(port, id, "FAIL");
+    const history = (await call(port, "GET", `/api/history?connectionId=${id}`)).json;
+    expect(history).toHaveLength(2);
+    expect(history[0].query.answer_query).toBe("FAIL");
+    expect(history[0].error).toBe("syntax error");
+    expect(history[1].error).toBeUndefined();
+    expect((await call(port, "DELETE", "/api/history")).status).toBe(204);
+  });
+
+  it("clears the history of one connection only", async () => {
+    const port = await start();
+    const a = (await create(port, bolt({ user: "", name: "a" }))).id;
+    const b = (await create(port, bolt({ user: "", name: "b" }))).id;
+    await query(port, a, "RETURN 1");
+    await query(port, b, "RETURN 2");
+    expect((await call(port, "DELETE", "/api/history?connectionId=")).status).toBe(204);
+    expect((await call(port, "GET", `/api/history?connectionId=${a}`)).json).toHaveLength(1);
+    expect((await call(port, "DELETE", `/api/history?connectionId=${a}`)).status).toBe(204);
+    expect((await call(port, "GET", `/api/history?connectionId=${a}`)).json).toEqual([]);
+    expect((await call(port, "GET", `/api/history?connectionId=${b}`)).json).toHaveLength(1);
+  });
+
+  it("saves and deletes queries", async () => {
+    const port = await start();
+    const saved = (await call(port, "POST", "/api/saved", { name: "all", query: { answer_query: "MATCH (n) RETURN n" } })).json;
+    expect((await call(port, "GET", "/api/saved")).json).toHaveLength(1);
+    expect((await call(port, "DELETE", `/api/saved/${saved.id}`)).status).toBe(204);
+    expect((await call(port, "GET", "/api/saved")).json).toEqual([]);
+  });
+
+  it("rejects an unknown dialect", async () => {
+    const port = await start();
+    const res = await call(port, "POST", "/api/connections", { settings: bolt({ dialect: "oracle" }) });
+    expect(res.status).toBe(400);
+    expect(res.json.error.code).toBe("INVALID_ARGUMENT");
+  });
+
+  it("deletes a connection", async () => {
+    const port = await start();
+    const { id } = await create(port, bolt({ user: "" }));
+    await query(port, id, "RETURN 1");
+    expect((await call(port, "DELETE", `/api/connections/${id}`)).status).toBe(204);
+    expect(made[0].closed).toBe(true);
+    expect((await query(port, id, "RETURN 1")).status).toBe(404);
+  });
+});
+
+describe("connections", () => {
+  it("does not keep a runner made with the old password while a new one is being stored", async () => {
+    const secrets = createSecrets(() => Promise.reject(new Error("none")));
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const slow = { ...secrets, set: async (...args: Parameters<typeof secrets.set>) => (await held, secrets.set(...args)) };
+    const passwords: string[] = [];
+    const store = openStore(dir, []);
+    const connections = createConnections(store, slow, (_settings, password) => {
+      passwords.push(password);
+      return { accessMode: "read", run: async () => ({ keys: [], rows: [], truncated: false }), runShow: async () => ({ keys: [], rows: [], truncated: false }), close: async () => {} };
+    });
+    const { id } = await connections.save(bolt(), undefined);
+    await secrets.set(id, "old", false);
+    const pending = connections.setPassword(id, "new", false);
+    await connections.use(id);
+    release();
+    await pending;
+    await connections.use(id);
+    expect(passwords).toEqual(["old", "new"]);
+  });
+});

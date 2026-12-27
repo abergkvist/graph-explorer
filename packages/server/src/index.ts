@@ -19,44 +19,60 @@ function configOrExit() {
   }
 }
 
-const config = configOrExit();
-const runner = config.relate
-  ? createRelateRunner(config.relate.store ?? fileURLToPath(new URL("./example.rl", import.meta.url)))
-  : createRunner(config);
-const adapter = adapterFor(config.dialect);
-const selection = createSelectionStore(config);
-const viewQuery = createViewQueryStore(config);
-const captions = createCaptionStore(config);
+function serveMcp(): void {
+  const config = configOrExit();
+  const runner = config.relate
+    ? createRelateRunner(config.relate.store ?? fileURLToPath(new URL("./example.rl", import.meta.url)))
+    : createRunner(config);
+  const adapter = adapterFor(config.dialect);
+  const selection = createSelectionStore(config);
+  const viewQuery = createViewQueryStore(config);
+  const captions = createCaptionStore(config);
 
-const viewHtml = () => {
+  const viewHtml = () => {
+    try {
+      return readFileSync(new URL("./view.html", import.meta.url), "utf8");
+    } catch {
+      return "<!doctype html><p>The view is not built. Run <code>pnpm build</code>.</p>";
+    }
+  };
+
+  // Read once at startup and fail loudly: a server that silently serves no
+  // ontology is worse than one that refuses to start, because the gap only shows
+  // up as a wrong answer much later.
+  let ontology: OntologyFile | undefined;
+  if (config.ontologyPath) {
+    try {
+      ontology = readOntology(config.ontologyPath);
+      console.error(`graph-explorer: ontology ${ontology.path} (${ontology.bytes} bytes, ${ontology.format})`);
+    } catch (error) {
+      console.error("graph-explorer:", error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  } else {
+    console.error("graph-explorer: no GRAPH_ONTOLOGY set; get_ontology is not offered.");
+  }
+
+  if (config.accessMode === "write") {
+    console.error("graph-explorer: WARNING: GRAPH_ACCESS_MODE=write. Queries can change and delete data.");
+  }
+
+  serveStdio(() => createServer({ runner, adapter, viewHtml, selection, viewQuery, captions, ontology }), {
+    onerror: (error) => console.error("graph-explorer:", error.message),
+  });
+  process.stdin.on("end", () => void runner.close());
+}
+
+const studioHtml = () => {
   try {
-    return readFileSync(new URL("./view.html", import.meta.url), "utf8");
+    return readFileSync(new URL("./studio.html", import.meta.url), "utf8");
   } catch {
-    return "<!doctype html><p>The view is not built. Run <code>pnpm build</code>.</p>";
+    return "<!doctype html><p>The studio is not built. Run <code>pnpm build</code>.</p>";
   }
 };
 
-// Read once at startup and fail loudly: a server that silently serves no
-// ontology is worse than one that refuses to start, because the gap only shows
-// up as a wrong answer much later.
-let ontology: OntologyFile | undefined;
-if (config.ontologyPath) {
-  try {
-    ontology = readOntology(config.ontologyPath);
-    console.error(`graph-explorer: ontology ${ontology.path} (${ontology.bytes} bytes, ${ontology.format})`);
-  } catch (error) {
-    console.error("graph-explorer:", error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-} else {
-  console.error("graph-explorer: no GRAPH_ONTOLOGY set; get_ontology is not offered.");
-}
-
-if (config.accessMode === "write") {
-  console.error("graph-explorer: WARNING: GRAPH_ACCESS_MODE=write. Queries can change and delete data.");
-}
-
-serveStdio(() => createServer({ runner, adapter, viewHtml, selection, viewQuery, captions, ontology }), {
-  onerror: (error) => console.error("graph-explorer:", error.message),
-});
-process.stdin.on("end", () => void runner.close());
+// The studio needs no GRAPH_* settings, so it runs before anything MCP-specific.
+if (process.argv[2] === "studio") {
+  const { startStudio } = await import("@mcp-graph-explorer/studio/server");
+  await startStudio({ argv: process.argv.slice(3), html: studioHtml, exampleStore: fileURLToPath(new URL("./example.rl", import.meta.url)) });
+} else serveMcp();

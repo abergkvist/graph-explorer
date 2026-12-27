@@ -130,6 +130,23 @@ describe("runCypher", () => {
     await runCypher(fake.runner, adapter, { answer_query: "A", context_query: "C" });
     expect(fake.calls.map((c) => c.write)).toEqual([false, false]);
   });
+  it("writes the answer query only when asked and allowed", async () => {
+    const fake = fakeRunner([[1, 2]], "write");
+    const result = await runCypher(fake.runner, adapter, { answer_query: "CREATE (n) RETURN n" }, { write: true });
+    expect(fake.calls.map((c) => c.write)).toEqual([true]);
+    expect(result.meta.changes).toEqual({ nodesCreated: 1 });
+  });
+  it("reads when the runner is read-only, even if asked to write", async () => {
+    const fake = fakeRunner([[1, 2]], "read");
+    const result = await runCypher(fake.runner, adapter, { answer_query: "Q" }, { write: true });
+    expect(fake.calls.map((c) => c.write)).toEqual([false]);
+    expect(result.meta.changes).toBeUndefined();
+  });
+  it("never writes the context query", async () => {
+    const fake = fakeRunner([[1, 2]], "write");
+    await runCypher(fake.runner, adapter, { answer_query: "A", context_query: "C" }, { write: true });
+    expect(fake.calls.map((c) => c.write)).toEqual([true, false]);
+  });
 });
 
 describe("queryData", () => {

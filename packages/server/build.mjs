@@ -21,6 +21,8 @@ chmodSync("dist/index.js", 0o755);
 // A missing file throws: better no package than one without its view.
 copyFileSync("../view/dist/index.html", "dist/view.html");
 copyFileSync("../view/dist/licenses.md", "dist/view-licenses.md");
+copyFileSync("../studio/dist/app/index.html", "dist/studio.html");
+copyFileSync("../studio/dist/app/licenses.md", "dist/studio-licenses.md");
 copyFileSync("../../data/trains.rl", "dist/example.rl");
 copyFileSync("../../README.md", "README.md");
 copyFileSync("../../LICENSE", "LICENSE");

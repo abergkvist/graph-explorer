@@ -70,11 +70,17 @@ async function autoConnect(runner: QueryRunner, adapter: DialectAdapter, result:
   return merged;
 }
 
-/** The final answer for the view. Only reads, also when the server is in write mode. */
-export async function runCypher(runner: QueryRunner, adapter: DialectAdapter, input: CypherInput): Promise<GraphResult> {
+/** The final answer for the view. Only reads, unless asked to write and the runner is in write mode. The context query and auto-connect always read. */
+export async function runCypher(
+  runner: QueryRunner,
+  adapter: DialectAdapter,
+  input: CypherInput,
+  options: { write?: boolean } = {},
+): Promise<GraphResult> {
   const { answer_query, context_query, params = {}, connect = "auto" } = input;
-  const answer = await runner.run(answer_query, params, LIMITS.maxRows);
+  const answer = await runner.run(answer_query, params, LIMITS.maxRows, options.write === true && runner.accessMode === "write");
   let result = toGraph(answer, adapter);
+  if (answer.changes && Object.keys(answer.changes).length) result.meta.changes = answer.changes;
   if (context_query) result = mergeGraphs(result, toGraph(await runner.run(context_query, params, LIMITS.maxRows), adapter));
 
   const real = result.nodes.filter((n) => !n.placeholder).length;
