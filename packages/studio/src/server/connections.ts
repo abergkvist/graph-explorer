@@ -78,22 +78,23 @@ export function createConnections(store: Store, secrets: Secrets, makeRunner: Ma
       }
       if (id !== undefined) find(id);
       const saved = store.saveConnection(settings, id);
-      await drop(saved.id);
       if (password && settings.kind === "bolt") await secrets.set(saved.id, password.value, password.remember);
+      // After the slow keychain write: a use() during it may have cached a runner with the old password.
+      await drop(saved.id);
       return describe(saved);
     },
 
     async remove(id) {
       find(id);
-      await drop(id);
       store.deleteConnection(id);
       await secrets.delete(id);
+      await drop(id);
     },
 
     async setPassword(id, password, remember) {
       const found = find(id);
-      await drop(id);
       await secrets.set(id, password, remember);
+      await drop(id);
       return describe(found);
     },
 

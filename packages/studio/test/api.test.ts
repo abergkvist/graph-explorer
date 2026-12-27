@@ -167,3 +167,26 @@ describe("studio API", () => {
     expect((await query(port, id, "RETURN 1")).status).toBe(404);
   });
 });
+
+describe("connections", () => {
+  it("does not keep a runner made with the old password while a new one is being stored", async () => {
+    const secrets = createSecrets(() => Promise.reject(new Error("none")));
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const slow = { ...secrets, set: async (...args: Parameters<typeof secrets.set>) => (await held, secrets.set(...args)) };
+    const passwords: string[] = [];
+    const store = openStore(dir, []);
+    const connections = createConnections(store, slow, (_settings, password) => {
+      passwords.push(password);
+      return { accessMode: "read", run: async () => ({ keys: [], rows: [], truncated: false }), runShow: async () => ({ keys: [], rows: [], truncated: false }), close: async () => {} };
+    });
+    const { id } = await connections.save(bolt(), undefined);
+    await secrets.set(id, "old", false);
+    const pending = connections.setPassword(id, "new", false);
+    await connections.use(id);
+    release();
+    await pending;
+    await connections.use(id);
+    expect(passwords).toEqual(["old", "new"]);
+  });
+});
