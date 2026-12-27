@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   AlertDescription,
@@ -9,26 +9,32 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Kbd,
+  mayChangeSchema,
   SidebarProvider,
   Spinner,
   TooltipProvider,
 } from "@mcp-graph-explorer/ui-core";
 import { toast, Toaster } from "@mcp-graph-explorer/ui-core/toast";
+import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
 import type { Connection } from "../api.ts";
 import { listConnections } from "./api.ts";
 import { ConnectionBar, isWrite } from "./components/connection-bar.tsx";
 import { ConnectionForm } from "./components/connection-form.tsx";
 import { PasswordPrompt } from "./components/password-prompt.tsx";
+import { QueryTabs } from "./components/query-tabs.tsx";
 import { SchemaBrowser } from "./components/schema-browser.tsx";
+import { ShortcutList } from "./components/shortcut-list.tsx";
 import { sidebarStartsOpen, StudioSidebar } from "./components/studio-sidebar.tsx";
+import { isMacPlatform, keyLabels, shortcutFor } from "./shortcuts.ts";
 import { store, stored } from "./storage.ts";
+import { restoreTabs, tabsReducer, type TabAction, type TabsState } from "./tabs.ts";
 import { useTheme } from "./use-theme.ts";
 
 export type OpenTabOptions = { connectionId: string; draft: string; title?: string; run?: boolean };
 export type OpenTab = (options: OpenTabOptions) => void;
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+const mac = isMacPlatform();
+const keys = keyLabels(mac);
 
 type FormState = { connection?: Connection } | undefined;
 
@@ -38,16 +44,46 @@ export function App() {
   const [loadError, setLoadError] = useState<string>();
   const [form, setForm] = useState<FormState>();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [schemaKey, setSchemaKey] = useState(0);
   const [welcomeDismissed, setWelcomeDismissed] = useState(() => stored("studio.welcomeDismissed") === "true");
 
-  // The seam Task 9 replaces with query tabs: the active tab's connection, and the last tab asked for.
-  const [activeConnectionId, setActiveConnectionId] = useState<string>();
-  const [requestedTab, setRequestedTab] = useState<OpenTabOptions>();
-  const openTab: OpenTab = useCallback((options) => {
-    setActiveConnectionId(options.connectionId);
-    setRequestedTab(options);
+  // The ref is the state as of the last action, so actions in one event see each other.
+  const [tabs, setTabs] = useState<TabsState>();
+  const tabsRef = useRef<TabsState>(undefined);
+  const apply = useCallback((action: TabAction) => {
+    if (!tabsRef.current) return undefined;
+    const next = tabsReducer(tabsRef.current, action);
+    tabsRef.current = next;
+    setTabs(next);
+    return next;
   }, []);
+  // Saved on every change; drafts hold no secrets.
+  useEffect(() => void (tabs && store("studio.tabs", JSON.stringify(tabs))), [tabs]);
+  const [focusTab, setFocusTab] = useState<string>();
+  const [runRequest, setRunRequest] = useState<{ tabId: string }>();
+
+  const openTab: OpenTab = useCallback(
+    ({ connectionId, draft, title, run }) => {
+      const next = apply({ type: "open", connectionId, draft, title });
+      if (!next) return;
+      setFocusTab(next.activeId);
+      if (run) setRunRequest({ tabId: next.activeId });
+    },
+    [apply],
+  );
+
+  /** The first load restores the tabs; later loads move tabs off deleted connections. */
+  const syncTabs = (list: Connection[]) => {
+    if (!list.length) return;
+    const ids = list.map((c) => c.id);
+    if (!tabsRef.current) {
+      tabsRef.current = restoreTabs(stored("studio.tabs"), ids, ids[0]!);
+      setTabs(tabsRef.current);
+      return;
+    }
+    for (const tab of tabsRef.current.tabs) if (!ids.includes(tab.connectionId)) apply({ type: "setConnection", id: tab.id, connectionId: ids[0]! });
+  };
 
   const reload = useCallback(
     () =>
@@ -55,6 +91,7 @@ export function App() {
         (list) => {
           setConnections(list);
           setLoadError(undefined);
+          syncTabs(list);
           return list;
         },
         (error: unknown) => {
@@ -66,8 +103,52 @@ export function App() {
   );
   useEffect(() => void reload(), [reload]);
 
+  const activeTab = tabs?.tabs.find((t) => t.id === tabs.activeId);
   // A deleted or unknown connection falls back to the first one.
-  const active = connections?.find((c) => c.id === activeConnectionId) ?? connections?.[0];
+  const active = connections?.find((c) => c.id === activeTab?.connectionId) ?? connections?.[0];
+
+  // Opened with Alt+K: focus goes back where it was. After choosing a connection or tab: to the editor.
+  const paletteReturn = useRef<{ chose: boolean; to: Element | null }>({ chose: false, to: null });
+  const paletteClosed = (event: Event) => {
+    const { chose, to } = paletteReturn.current;
+    paletteReturn.current = { chose: false, to: null };
+    if (chose && tabsRef.current) {
+      event.preventDefault();
+      setFocusTab(tabsRef.current.activeId);
+    } else if (to instanceof HTMLElement && to.isConnected) {
+      event.preventDefault();
+      to.focus();
+    }
+  };
+  const fromPalette =
+    <A extends unknown[]>(action: (...args: A) => void) =>
+    (...args: A) => {
+      paletteReturn.current.chose = true;
+      action(...args);
+    };
+
+  const latest = useRef({ active, openTab });
+  latest.current = { active, openTab };
+  useEffect(() => {
+    // Capture phase, so the editor never sees these keys.
+    const onKey = (event: KeyboardEvent) => {
+      const shortcut = shortcutFor(event, mac);
+      const state = tabsRef.current;
+      const { active, openTab } = latest.current;
+      if (!shortcut || !state || !active) return;
+      event.preventDefault();
+      if (shortcut.type === "newTab") openTab({ connectionId: active.id, draft: "" });
+      else if (shortcut.type === "closeTab") setFocusTab(apply({ type: "close", id: state.activeId })?.activeId);
+      else if (shortcut.type === "tab") {
+        if (state.tabs[shortcut.index]) setFocusTab(apply({ type: "activateIndex", index: shortcut.index })?.activeId);
+      } else {
+        paletteReturn.current = { chose: false, to: document.activeElement };
+        setPaletteOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [apply]);
 
   const dismissWelcome = () => {
     store("studio.welcomeDismissed", "true");
@@ -77,7 +158,8 @@ export function App() {
   const saved = (connection: Connection, added: boolean) => {
     setForm(undefined);
     void reload();
-    setActiveConnectionId(connection.id);
+    // The active tab moves to a connection just added.
+    if (added && tabsRef.current) apply({ type: "setConnection", id: tabsRef.current.activeId, connectionId: connection.id });
     setSchemaKey((n) => n + 1);
     if (added) {
       dismissWelcome();
@@ -89,8 +171,20 @@ export function App() {
     void reload();
     toast(`Deleted ${connection.name}`);
   };
+  const ran = useCallback((_connectionId: string, query: ViewQuery) => {
+    // The query may have added labels, types or properties.
+    if (mayChangeSchema(query)) setSchemaKey((n) => n + 1);
+  }, []);
+  const focused = useCallback(() => setFocusTab(undefined), []);
 
   const formFallback = form?.connection && connections?.find((c) => c.id !== form.connection?.id)?.name;
+  const paletteTabs = (tabs?.tabs ?? []).map((tab, index) => ({
+    id: tab.id,
+    title: tab.title,
+    connectionName: connections?.find((c) => c.id === tab.connectionId)?.name ?? "",
+    shortcut: index < 9 ? keys.tab(index + 1) : undefined,
+    onSelect: fromPalette(() => void apply({ type: "activate", id: tab.id })),
+  }));
 
   return (
     <TooltipProvider>
@@ -101,11 +195,14 @@ export function App() {
           active={active}
           paletteOpen={paletteOpen}
           onPaletteOpenChange={setPaletteOpen}
-          onChoose={(c) => setActiveConnectionId(c.id)}
+          tabs={paletteTabs}
+          onChoose={fromPalette((c: Connection) => void (tabsRef.current && apply({ type: "setConnection", id: tabsRef.current.activeId, connectionId: c.id })))}
           onNew={() => setForm({})}
           onEdit={(connection) => setForm({ connection })}
+          onShortcuts={() => setShortcutsOpen(true)}
+          onCloseAutoFocus={paletteClosed}
         />
-        {connections === undefined ? (
+        {connections === undefined || (active && !tabs) ? (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
             {loadError ? (
               <Alert variant="destructive" className="max-w-md">
@@ -116,7 +213,7 @@ export function App() {
               <Spinner />
             )}
           </div>
-        ) : !active ? (
+        ) : !active || !tabs ? (
           <Empty className="flex-1">
             <EmptyHeader>
               <EmptyTitle>No connections</EmptyTitle>
@@ -134,7 +231,6 @@ export function App() {
               schema={<SchemaBrowser connection={active} reloadKey={schemaKey} openTab={openTab} onEdit={() => setForm({ connection: active })} />}
             />
             <main className="flex min-w-0 flex-1 flex-col">
-              {/* Task 9 puts the query tabs, the editor and the results here. */}
               {!welcomeDismissed && (
                 <Alert className="m-3 mb-0 w-auto">
                   <AlertTitle>This is an example graph of trains, stored with the studio.</AlertTitle>
@@ -151,23 +247,19 @@ export function App() {
                   </AlertDescription>
                 </Alert>
               )}
-              {isWrite(active) && <p className="flex h-7 items-center px-3 text-sm text-destructive">Write mode: queries can change and delete data</p>}
-              {requestedTab && (
-                <section aria-label="Query" className="m-3 mb-0 rounded-md border p-3">
-                  <p className="mb-1 text-xs text-muted-foreground">{requestedTab.title}</p>
-                  <pre className="font-mono text-[13px] whitespace-pre-wrap">{requestedTab.draft}</pre>
-                </section>
-              )}
-              <section aria-label="Results" className="flex flex-1">
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Run a query</EmptyTitle>
-                    <EmptyDescription>
-                      Write Cypher above and press <span className="whitespace-nowrap"><Kbd>{isMac ? "⌘↵" : "Ctrl+Enter"}</Kbd>,</span> or click a label in Schema.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              </section>
+              <QueryTabs
+                state={tabs}
+                dispatch={apply}
+                connections={connections}
+                theme={theme}
+                namesKey={schemaKey}
+                runRequest={runRequest}
+                focusTab={focusTab}
+                onFocused={focused}
+                onNew={() => openTab({ connectionId: active.id, draft: "" })}
+                onClose={(id) => apply({ type: "close", id })}
+                onRan={ran}
+              />
             </main>
           </div>
         )}
@@ -176,6 +268,7 @@ export function App() {
         <ConnectionForm connection={form.connection} fallbackName={formFallback || undefined} onClose={() => setForm(undefined)} onSaved={saved} onDeleted={deleted} />
       )}
       <PasswordPrompt connections={connections ?? []} onStored={() => void reload()} />
+      <ShortcutList open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <Toaster theme={theme} />
     </TooltipProvider>
   );

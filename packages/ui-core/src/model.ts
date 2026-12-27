@@ -8,6 +8,11 @@ export function editedQuery(original: ViewQuery, answer: string, context: string
   return { ...rest, answer_query: answer, ...(context.trim() ? { context_query: context } : {}) };
 }
 
+/** A query that may have added labels, types or properties, so the names and schema are read again. */
+export function mayChangeSchema({ answer_query, context_query }: ViewQuery): boolean {
+  return /\b(CREATE|MERGE|SET|REMOVE|DELETE|CALL)\b/i.test(`${answer_query} ${context_query ?? ""}`);
+}
+
 /** What to tell the user about a result that is not complete; undefined when it is. */
 export function cutNote({ cut, truncated }: GraphResult["meta"]): string | undefined {
   const counted = cutText(cut);

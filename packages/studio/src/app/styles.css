@@ -1,2 +1,7 @@
 @import "@mcp-graph-explorer/ui-core/styles.css";
 @source ".";
+
+/* The studio's editor is a size larger than the MCP view's, and fills its panel. */
+.studio-editor > div { height: 100%; }
+.studio-editor .cm-editor { font-size: 13px; height: 100%; }
+.studio-editor .cm-scroller { line-height: 1.5; }

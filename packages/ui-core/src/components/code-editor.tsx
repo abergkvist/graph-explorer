@@ -34,17 +34,19 @@ interface Props {
   onChange(value: string): void;
   /** Mod-Enter */
   onRun(): void;
+  /** Shift-Mod-Enter, with the main selection's text, or the whole document when nothing is selected. */
+  onRunSelection?(text: string): void;
   label: string;
   /** Database names to complete; none until they are read. */
   names?: SchemaNames;
 }
 
-export function CodeEditor({ value, onChange, onRun, label, names }: Props) {
+export function CodeEditor({ value, onChange, onRun, onRunSelection, label, names }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>(null);
   // The editor is created once; it calls whatever handlers are current.
-  const handlers = useRef({ onChange, onRun, names });
-  handlers.current = { onChange, onRun, names };
+  const handlers = useRef({ onChange, onRun, onRunSelection, names });
+  handlers.current = { onChange, onRun, onRunSelection, names };
 
   useEffect(() => {
     editor.current = new EditorView({
@@ -53,7 +55,21 @@ export function CodeEditor({ value, onChange, onRun, label, names }: Props) {
         doc: value,
         extensions: [
           // Before the default keymap, which uses Mod-Enter to insert a line.
-          Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (handlers.current.onRun(), true) }])),
+          Prec.highest(
+            keymap.of([
+              { key: "Mod-Enter", run: () => (handlers.current.onRun(), true) },
+              {
+                key: "Shift-Mod-Enter",
+                run: ({ state }) => {
+                  const run = handlers.current.onRunSelection;
+                  if (!run) return false;
+                  const { from, to } = state.selection.main;
+                  run(from === to ? state.doc.toString() : state.sliceDoc(from, to));
+                  return true;
+                },
+              },
+            ]),
+          ),
           // closeBracketsKeymap first: its Backspace removes an empty pair.
           keymap.of([{ key: "Tab", run: acceptCompletion }, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
           closeBrackets(),

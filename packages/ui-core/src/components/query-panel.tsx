@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
 import { Button } from "./ui/button.tsx";
-import { editedQuery } from "../model.ts";
+import { editedQuery, mayChangeSchema } from "../model.ts";
 import { CodeEditor } from "./code-editor.tsx";
 
 interface Props {
@@ -39,7 +39,7 @@ export function QueryPanel({ original, hidden, onRun, onReset, loadNames }: Prop
     setError(undefined);
     try {
       await onRun(query);
-      if (/\b(CREATE|MERGE|SET|REMOVE|DELETE|CALL)\b/i.test(`${query.answer_query} ${query.context_query ?? ""}`)) setStale(true);
+      if (mayChangeSchema(query)) setStale(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
