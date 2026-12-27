@@ -502,7 +502,7 @@ client may keep with the conversation (Claude Desktop does).
   and a query that changes data is refused before the database sees it. A change it suggests is not
   run: it opens in a tab without running, and you press Run.
 - **The assistant does not reach outside the database.** It refuses `LOAD CSV` and calls under
-  `apoc.load`, `apoc.import`, `apoc.export`, `apoc.cypher`, `apoc.periodic` and `apoc.do` (and
+  `apoc.load`, `apoc.import`, `apoc.export`, `apoc.cypher`, `apoc.periodic`, `apoc.do`, `apoc.when` and `apoc.case` (and
   Memgraph's `json_util` and `migrate`), which read files or URLs, or run Cypher from a string. It
   passes such a query to you instead, and it opens in a tab without running. This applies only to the
   assistant: the editor and the MCP server still run `LOAD CSV` and `apoc.load`, so imports work.

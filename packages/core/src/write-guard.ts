@@ -159,7 +159,7 @@ export function guardReads(runner: QueryRunner): QueryRunner {
 
 // Procedures and functions that read files or URLs, or run Cypher from a string (which can hide LOAD CSV).
 // json_util and migrate are Memgraph's counterparts of apoc.load.
-const OUTSIDE = [["apoc", "load"], ["apoc", "import"], ["apoc", "export"], ["apoc", "cypher"], ["apoc", "periodic"], ["apoc", "do"], ["json_util"], ["migrate"]];
+const OUTSIDE = [["apoc", "load"], ["apoc", "import"], ["apoc", "export"], ["apoc", "cypher"], ["apoc", "periodic"], ["apoc", "do"], ["apoc", "when"], ["apoc", "case"], ["json_util"], ["migrate"]];
 const OUTSIDE_MESSAGE =
   "The assistant does not run queries that reach outside the database (LOAD CSV, apoc.load, …). Pass it to suggest_query so the user can run it.";
 
