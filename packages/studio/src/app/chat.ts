@@ -84,10 +84,10 @@ export function stepOf(part: ToolPart, ended = false): { state: StepState; title
 
 /**
  * Small models often answer without calling suggest_query. Then the last query_cypher that worked
- * is offered instead. Nothing is offered when the agent suggested a query itself.
+ * is offered instead. Nothing is offered when the agent suggested a query itself, unless that call failed.
  */
 export function fallbackQuery(parts: ToolPart[]): ViewQuery | undefined {
-  if (parts.some((part) => toolName(part) === "suggest_query")) return undefined;
+  if (parts.some((part) => toolName(part) === "suggest_query" && stepOf(part).state !== "failed")) return undefined;
   const worked = parts.findLast((part) => toolName(part) === "query_cypher" && part.state === "output-available" && outputError(part.output) === undefined);
   const input = worked?.input as { query?: unknown; params?: Record<string, unknown> } | undefined;
   if (typeof input?.query !== "string") return undefined;

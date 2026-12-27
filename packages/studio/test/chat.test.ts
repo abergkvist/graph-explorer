@@ -61,6 +61,17 @@ describe("fallbackQuery", () => {
     expect(fallbackQuery([ran("MATCH (a) RETURN a"), { type: "tool-suggest_query", state: "output-available" }])).toBeUndefined();
   });
 
+  it("a failed suggest_query does not suppress it", () => {
+    const query = "MATCH (a) RETURN a";
+    expect(fallbackQuery([ran(query), { type: "tool-suggest_query", state: "output-error", errorText: "bad input" }])).toEqual({ answer_query: query });
+    expect(fallbackQuery([ran(query), { type: "tool-suggest_query", state: "output-available", output: { error: "Syntax error" } }])).toEqual({ answer_query: query });
+  });
+
+  it("carries the params", () => {
+    const part = { type: "tool-query_cypher", state: "output-available", input: { query: "MATCH (a {id: $id}) RETURN a", params: { id: 1 } }, output: { nodes: [] } };
+    expect(fallbackQuery([part])).toEqual({ answer_query: "MATCH (a {id: $id}) RETURN a", params: { id: 1 } });
+  });
+
   it("is undefined without a successful query", () => {
     expect(fallbackQuery([ran("MATCH (b", { error: "Syntax error" }), { type: "tool-get_schema", state: "output-available" }])).toBeUndefined();
   });
