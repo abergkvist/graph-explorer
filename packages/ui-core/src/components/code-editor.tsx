@@ -39,14 +39,17 @@ interface Props {
   label: string;
   /** Database names to complete; none until they are read. */
   names?: SchemaNames;
+  /** The main selection's text, "" when nothing is selected. Called only when it changes. */
+  onSelectionChange?(text: string): void;
 }
 
-export function CodeEditor({ value, onChange, onRun, onRunSelection, label, names }: Props) {
+export function CodeEditor({ value, onChange, onRun, onRunSelection, label, names, onSelectionChange }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>(null);
   // The editor is created once; it calls whatever handlers are current.
-  const handlers = useRef({ onChange, onRun, onRunSelection, names });
-  handlers.current = { onChange, onRun, onRunSelection, names };
+  const handlers = useRef({ onChange, onRun, onRunSelection, names, onSelectionChange });
+  handlers.current = { onChange, onRun, onRunSelection, names, onSelectionChange };
+  const selected = useRef("");
 
   useEffect(() => {
     editor.current = new EditorView({
@@ -85,6 +88,12 @@ export function CodeEditor({ value, onChange, onRun, onRunSelection, label, name
           EditorView.contentAttributes.of({ "aria-label": label }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) handlers.current.onChange(update.state.doc.toString());
+            if (!update.docChanged && !update.selectionSet) return;
+            const { from, to } = update.state.selection.main;
+            const text = update.state.sliceDoc(from, to);
+            if (text === selected.current) return;
+            selected.current = text;
+            handlers.current.onSelectionChange?.(text);
           }),
         ],
       }),

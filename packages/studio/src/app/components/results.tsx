@@ -17,10 +17,15 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  labelStyles,
+  nodeName,
+  PALETTE,
   writeNote,
+  type ResultViewState,
   type Theme,
 } from "@mcp-graph-explorer/ui-core";
 import { expand } from "../api.ts";
+import type { PickedNode } from "../chat.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
 import { store, stored } from "../storage.ts";
 
@@ -49,8 +54,28 @@ const FullQuery = ({ shown }: { shown: ShownResult }) => (
   </TooltipContent>
 );
 
+/** The selected node of a shown result, with its label's colour as the graph draws it. */
+function picked({ result, selected, captions }: ResultViewState, theme: Theme): PickedNode | undefined {
+  const node = selected?.kind === "node" ? result.nodes.find((n) => n.id === selected.id) : undefined;
+  if (!node) return undefined;
+  const style = node.labels[0] === undefined ? undefined : labelStyles(result.nodes.flatMap((n) => n.labels.slice(0, 1))).get(node.labels[0]);
+  return { id: node.id, labels: node.labels, caption: nodeName(node, captions), color: style && PALETTE[theme].nodes[style.color] };
+}
+const sameNode = (a?: PickedNode, b?: PickedNode) => a?.id === b?.id && a?.caption === b?.caption && a?.color === b?.color;
+
 /** A tab's results, newest first: one at a time in tabs, or side by side with the newest on the right. */
-export function Results({ results, theme, onClose }: { results: ShownResult[]; theme: Theme; onClose(id: string): void }) {
+export function Results({
+  results,
+  theme,
+  onClose,
+  onNodeChange,
+}: {
+  results: ShownResult[];
+  theme: Theme;
+  onClose(id: string): void;
+  /** The node selected in the result on show (side by side: the one clicked last), for the assistant. */
+  onNodeChange?(node: PickedNode | undefined): void;
+}) {
   const [layout, setLayout] = useState<Layout>(() => (stored("studio.resultLayout") === "columns" ? "columns" : "tabs"));
   const chooseLayout = (value: string) => {
     if (value !== "tabs" && value !== "columns") return; // a click on the pressed item would unset it
@@ -66,6 +91,20 @@ export function Results({ results, theme, onClose }: { results: ShownResult[]; t
     setSelected(newest);
   }
   const shownId = results.some((r) => r.id === selected) ? selected : newest;
+
+  // Each result's selected node; side by side, the result clicked last counts.
+  const [nodes, setNodes] = useState<Map<string, PickedNode | undefined>>(() => new Map());
+  const [touched, setTouched] = useState<string>();
+  const viewChanged = (id: string, state: ResultViewState) => {
+    const node = picked(state, theme);
+    setNodes((now) => (sameNode(now.get(id), node) ? now : new Map(now).set(id, node)));
+    if (node) setTouched(id);
+  };
+  const reported = layout === "tabs" ? shownId : touched;
+  const node = reported === undefined || !results.some((r) => r.id === reported) ? undefined : nodes.get(reported);
+  const nodeChange = useRef(onNodeChange);
+  nodeChange.current = onNodeChange;
+  useEffect(() => nodeChange.current?.(node), [node]);
 
   const columns = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -90,6 +129,7 @@ export function Results({ results, theme, onClose }: { results: ShownResult[]; t
       result={shown.result}
       theme={theme}
       expandNode={(id) => expand(shown.connectionId, id)}
+      onViewChange={(state) => viewChanged(shown.id, state)}
       actions={
         <Tooltip>
           <TooltipTrigger asChild>

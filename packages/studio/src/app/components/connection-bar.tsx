@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Database, Keyboard, PanelLeft, Pencil, Plus } from "lucide-react";
+import { ChevronsUpDown, Database, Keyboard, PanelLeft, Pencil, Plus, Sparkles } from "lucide-react";
 import {
   Badge,
   Button,
@@ -39,6 +39,8 @@ export function ConnectionBar({
   onNew,
   onEdit,
   onShortcuts,
+  assistantOpen,
+  onAssistant,
   onCloseAutoFocus,
 }: {
   connections: Connection[];
@@ -51,6 +53,9 @@ export function ConnectionBar({
   onEdit(connection: Connection): void;
   /** Opens the shortcut list. */
   onShortcuts(): void;
+  assistantOpen: boolean;
+  /** Opens or closes the assistant panel. */
+  onAssistant(): void;
   /** Where focus goes when the palette closes; the default is its trigger. */
   onCloseAutoFocus?(event: Event): void;
 }) {
@@ -127,6 +132,11 @@ export function ConnectionBar({
                       <Pencil />
                       Edit {active.name}…
                     </CommandItem>
+                    <CommandItem value="action assistant" onSelect={choose(onAssistant)}>
+                      <Sparkles />
+                      Assistant
+                      <CommandShortcut>{keys.assistant}</CommandShortcut>
+                    </CommandItem>
                     <CommandItem value="action keyboard shortcuts" onSelect={choose(onShortcuts)}>
                       <Keyboard />
                       Keyboard shortcuts
@@ -154,8 +164,17 @@ export function ConnectionBar({
         </TooltipTrigger>
         <TooltipContent>Keyboard shortcuts</TooltipContent>
       </Tooltip>
-      {/* Phase 3 opens its assistant panel from here. */}
-      <div data-slot="top-bar-end" />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant={assistantOpen ? "secondary" : "ghost"} size="sm" aria-pressed={assistantOpen} onClick={onAssistant}>
+            <Sparkles />
+            Assistant
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          Assistant <Kbd>{keys.assistant}</Kbd>
+        </TooltipContent>
+      </Tooltip>
     </header>
   );
 }

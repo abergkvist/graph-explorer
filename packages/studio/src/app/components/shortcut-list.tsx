@@ -9,6 +9,7 @@ const ROWS: [string, string][] = [
   [keys.closeTab, "Close the active tab"],
   [keys.tabs, "Go to tab 1–9, focus in its editor"],
   [keys.switchConnection, "Open the palette: connections, open tabs, actions"],
+  [keys.assistant, "Open the assistant, focus in its prompt; close it if focus is in it"],
   [keys.sidebar, "Show or hide the sidebar"],
   [keys.escape, "Close a popover, dialog or the palette"],
 ];

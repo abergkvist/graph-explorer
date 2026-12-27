@@ -45,8 +45,8 @@ export function graphTools(runner: QueryRunner, adapter: DialectAdapter): ToolSe
       description:
         "Hand the final query to the user, who sees its result in a tab. Call it once per question, with the query that " +
         "answers it. Return nodes, relationships or paths rather than property projections; if answer_query returns no " +
-        "nodes, also pass context_query returning the relevant subgraph. A query that changes data is not run: the user " +
-        "runs it from a tab.",
+        "nodes, also pass context_query returning the relevant subgraph. Write literal values into the queries instead of " +
+        "parameters: the user's tab keeps no parameters. A query that changes data is not run: the user runs it from a tab.",
       inputSchema: z.object({
         answer_query: z.string().describe("Cypher that answers the question"),
         context_query: z.string().optional().describe("Read-only Cypher returning a subgraph to show next to the answer"),
