@@ -79,6 +79,14 @@ export function createSecrets(load: () => Promise<KeyringModule> = loadKeyring):
           // fall through to the session
         }
       }
+      if (!remember) {
+        // An older remembered password must not come back after a restart.
+        try {
+          (await entry(id))?.deletePassword();
+        } catch {
+          // nothing stored, or the keychain is unavailable
+        }
+      }
       session.set(id, password);
       known.set(id, "session");
       return "session";
