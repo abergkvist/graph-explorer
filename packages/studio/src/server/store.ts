@@ -12,7 +12,8 @@ export interface Store {
   /** Newest first. */
   history(connectionId?: string): HistoryEntry[];
   addHistory(entry: Omit<HistoryEntry, "id">): void;
-  clearHistory(): void;
+  /** One connection's runs, or all of them. */
+  clearHistory(connectionId?: string): void;
   saved(): SavedQuery[];
   saveQuery(query: Omit<SavedQuery, "id">): SavedQuery;
   deleteQuery(id: string): boolean;
@@ -79,8 +80,8 @@ export function openStore(dir: string, seed: ConnectionSettings[]): Store {
       if (data.history.length > HISTORY_LIMIT) data.history = data.history.slice(-HISTORY_LIMIT);
       flush();
     },
-    clearHistory() {
-      data.history = [];
+    clearHistory(connectionId) {
+      data.history = connectionId ? data.history.filter((h) => h.connectionId !== connectionId) : [];
       flush();
     },
     saved: () => data.saved,

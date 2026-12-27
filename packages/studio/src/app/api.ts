@@ -72,7 +72,7 @@ export const expand = (id: string, nodeId: string) => withConnection<GraphResult
 
 export const history = (connectionId?: string) =>
   send<HistoryEntry[]>("GET", connectionId ? `/api/history?connectionId=${encodeURIComponent(connectionId)}` : "/api/history");
-export const clearHistory = () => send<void>("DELETE", "/api/history");
+export const clearHistory = (connectionId: string) => send<void>("DELETE", `/api/history?connectionId=${encodeURIComponent(connectionId)}`);
 export const savedQueries = () => send<SavedQuery[]>("GET", "/api/saved");
 export const saveQuery = (saved: Omit<SavedQuery, "id">) => send<SavedQuery>("POST", "/api/saved", saved);
 export const deleteSavedQuery = (id: string) => send<void>("DELETE", `/api/saved/${encodeURIComponent(id)}`);

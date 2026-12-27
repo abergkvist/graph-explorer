@@ -28,6 +28,7 @@ export function QueryTabs({
   onNew,
   onClose,
   onRan,
+  onSaved,
 }: {
   state: TabsState;
   dispatch(action: TabAction): void;
@@ -43,6 +44,8 @@ export function QueryTabs({
   onClose(id: string): void;
   /** After every run, failed or not, on the connection it ran on. */
   onRan(connectionId: string, query: ViewQuery): void;
+  /** After a query was saved from a tab. */
+  onSaved(): void;
 }) {
   // Results live only here: a reload starts without them.
   const [results, setResults] = useState<Map<string, ShownResult[]>>(() => new Map());
@@ -165,6 +168,7 @@ export function QueryTabs({
           onFocused={onFocused}
           onEdit={(draft) => dispatch({ type: "edit", id: active.id, draft })}
           onRun={(text) => void run(active, text)}
+          onSaved={onSaved}
           onCloseResult={(id) => closeResult(active.id, id)}
         />
       </TabsContent>

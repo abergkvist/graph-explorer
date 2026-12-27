@@ -20,8 +20,10 @@ import type { Connection } from "../api.ts";
 import { listConnections } from "./api.ts";
 import { ConnectionBar, isWrite } from "./components/connection-bar.tsx";
 import { ConnectionForm } from "./components/connection-form.tsx";
+import { HistoryPanel } from "./components/history-panel.tsx";
 import { PasswordPrompt } from "./components/password-prompt.tsx";
 import { QueryTabs } from "./components/query-tabs.tsx";
+import { SavedPanel } from "./components/saved-panel.tsx";
 import { SchemaBrowser } from "./components/schema-browser.tsx";
 import { ShortcutList } from "./components/shortcut-list.tsx";
 import { sidebarStartsOpen, StudioSidebar } from "./components/studio-sidebar.tsx";
@@ -30,7 +32,14 @@ import { store, stored } from "./storage.ts";
 import { restoreTabs, tabsReducer, type TabAction, type TabsState } from "./tabs.ts";
 import { useTheme } from "./use-theme.ts";
 
-export type OpenTabOptions = { connectionId: string; draft: string; title?: string; run?: boolean };
+export type OpenTabOptions = {
+  connectionId: string;
+  draft: string;
+  title?: string;
+  run?: boolean;
+  /** Put the draft into the active tab instead of opening a new one. */
+  replace?: boolean;
+};
 export type OpenTab = (options: OpenTabOptions) => void;
 
 const mac = isMacPlatform();
@@ -48,6 +57,8 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [schemaKey, setSchemaKey] = useState(0);
+  const [historyKey, setHistoryKey] = useState(0);
+  const [savedKey, setSavedKey] = useState(0);
   const [welcomeDismissed, setWelcomeDismissed] = useState(() => stored("studio.welcomeDismissed") === "true");
 
   // The ref is the state as of the last action, so actions in one event see each other.
@@ -66,7 +77,13 @@ export function App() {
   const [runRequest, setRunRequest] = useState<{ tabId: string }>();
 
   const openTab: OpenTab = useCallback(
-    ({ connectionId, draft, title, run }) => {
+    ({ connectionId, draft, title, run, replace }) => {
+      if (replace && tabsRef.current) {
+        const id = tabsRef.current.activeId;
+        apply({ type: "edit", id, draft });
+        setFocusTab(id);
+        return;
+      }
       const next = apply({ type: "open", connectionId, draft, title });
       if (!next) return;
       setFocusTab(next.activeId);
@@ -180,6 +197,7 @@ export function App() {
   const ran = useCallback((_connectionId: string, query: ViewQuery) => {
     // The query may have added labels, types or properties.
     if (mayChangeSchema(query)) setSchemaKey((n) => n + 1);
+    setHistoryKey((n) => n + 1);
   }, []);
   const focused = useCallback(() => setFocusTab(undefined), []);
 
@@ -235,6 +253,8 @@ export function App() {
           <div className="flex min-h-0 flex-1">
             <StudioSidebar
               schema={<SchemaBrowser connection={active} reloadKey={schemaKey} openTab={openTab} onEdit={() => setForm({ connection: active })} />}
+              history={<HistoryPanel connection={active} reloadKey={historyKey} openTab={openTab} />}
+              saved={<SavedPanel connections={connections} active={active} reloadKey={savedKey} openTab={openTab} />}
             />
             <main className="flex min-w-0 flex-1 flex-col">
               {!welcomeDismissed && (
@@ -265,6 +285,7 @@ export function App() {
                 onNew={() => openTab({ connectionId: active.id, draft: "" })}
                 onClose={(id) => apply({ type: "close", id })}
                 onRan={ran}
+                onSaved={() => setSavedKey((n) => n + 1)}
               />
             </main>
           </div>

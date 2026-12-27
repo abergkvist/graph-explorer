@@ -121,8 +121,8 @@ export function studioRoutes(connections: Connections, store: Store): Route[] {
     {
       method: "DELETE",
       path: "/api/history",
-      handle: async () => {
-        store.clearHistory();
+      handle: async ({ query }) => {
+        store.clearHistory(query.get("connectionId") ?? undefined);
       },
     },
     { method: "GET", path: "/api/saved", handle: async () => store.saved() },

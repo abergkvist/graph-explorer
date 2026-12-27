@@ -28,7 +28,7 @@ export function sidebarStartsOpen(): boolean {
   return cookie ? cookie[1] === "true" : window.innerWidth >= 1280;
 }
 
-export function StudioSidebar({ schema }: { schema: ReactNode }) {
+export function StudioSidebar({ schema, history, saved }: { schema: ReactNode; history: ReactNode; saved: ReactNode }) {
   const [panel, setPanel] = useState<Panel>(() => {
     const kept = stored("studio.sidebarTab");
     return PANELS.some((p) => p.value === kept) ? (kept as Panel) : "schema";
@@ -71,9 +71,12 @@ export function StudioSidebar({ schema }: { schema: ReactNode }) {
           <TabsContent value="schema" className="flex min-h-0 flex-col">
             {schema}
           </TabsContent>
-          {/* History and Saved arrive in Task 10. */}
-          <TabsContent value="history" />
-          <TabsContent value="saved" />
+          <TabsContent value="history" className="flex min-h-0 flex-col">
+            {history}
+          </TabsContent>
+          <TabsContent value="saved" className="flex min-h-0 flex-col">
+            {saved}
+          </TabsContent>
         </Tabs>
       </SidebarContent>
       <SidebarRail />

@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
 import type { SchemaNames } from "@mcp-graph-explorer/normalizer";
+import { toast } from "@mcp-graph-explorer/ui-core/toast";
 import {
   Alert,
   AlertDescription,
   Button,
   CodeEditor,
+  Input,
   Kbd,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
@@ -18,7 +23,7 @@ import {
   type Theme,
 } from "@mcp-graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
-import { names as loadNames } from "../api.ts";
+import { names as loadNames, saveQuery } from "../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
 import { store, stored } from "../storage.ts";
 import type { QueryTab as Tab } from "../tabs.ts";
@@ -27,6 +32,52 @@ import { Results, type ShownResult } from "./results.tsx";
 
 const keys = keyLabels(isMacPlatform());
 const splitStorage = { getItem: stored, setItem: store };
+
+function SaveButton({ tab, connection, onSaved }: { tab: Tab; connection: Connection; onSaved(): void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [failed, setFailed] = useState<string>();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    saveQuery({ name: trimmed, query: { answer_query: tab.draft }, connectionId: connection.id }).then(
+      () => {
+        setOpen(false);
+        toast(`Saved “${trimmed}”`);
+        onSaved();
+      },
+      (error: unknown) => setFailed(error instanceof Error ? error.message : String(error)),
+    );
+  };
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setName(tab.title);
+          setFailed(undefined);
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline" disabled={!tab.draft.trim()}>
+          Save
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64">
+        <form onSubmit={submit} className="grid gap-2">
+          <label htmlFor="save-name" className="text-sm font-medium">
+            Name
+          </label>
+          <Input id="save-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus onFocus={(e) => e.currentTarget.select()} />
+          {failed && <p className="text-xs text-destructive break-words">{failed}</p>}
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 export function QueryTab({
   tab,
@@ -40,6 +91,7 @@ export function QueryTab({
   onFocused,
   onEdit,
   onRun,
+  onSaved,
   onCloseResult,
 }: {
   tab: Tab;
@@ -55,6 +107,7 @@ export function QueryTab({
   onFocused(): void;
   onEdit(draft: string): void;
   onRun(text: string): void;
+  onSaved(): void;
   onCloseResult(id: string): void;
 }) {
   const write = isWrite(connection);
@@ -91,7 +144,7 @@ export function QueryTab({
             </Alert>
           )}
           <div className="flex shrink-0 justify-end gap-2" data-slot="query-actions">
-            {/* Task 10 puts Save here. */}
+            <SaveButton tab={tab} connection={connection} onSaved={onSaved} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button size="sm" variant={write ? "destructive" : "default"} disabled={busy || !tab.draft.trim()} onClick={() => onRun(tab.draft)}>
