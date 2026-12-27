@@ -32,7 +32,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function start(): Promise<number> {
+async function start(env: NodeJS.ProcessEnv = {}): Promise<number> {
   const store = openStore(dir, []);
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   const connections = createConnections(store, secrets, (settings, password) => {
@@ -53,7 +53,7 @@ async function start(): Promise<number> {
     };
     return guardReads(inner);
   });
-  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store) });
+  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, env, makeModel: async () => { throw new Error("no model in this test"); } }) });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
   return (server.address() as AddressInfo).port;
 }
@@ -76,6 +76,39 @@ const create = async (port: number, settings: ConnectionSettings, extra: object 
   (await call(port, "POST", "/api/connections", { settings, ...extra })).json as { id: string };
 const query = (port: number, id: string, answer_query: string) =>
   call(port, "POST", `/api/connections/${id}/query`, { query: { answer_query } });
+
+describe("AI settings API", () => {
+  const settings = { provider: "anthropic", model: "m", maxToolCalls: 20 };
+
+  it("PUT /api/ai keeps the key out of the answer and studio.json", async () => {
+    const port = await start();
+    const put = await call(port, "PUT", "/api/ai", { settings, key: "sk-test-secret" });
+    const get = await call(port, "GET", "/api/ai");
+    for (const text of [put.text, get.text, readFileSync(join(dir, "studio.json"), "utf8")]) expect(text).not.toContain("sk-test-secret");
+    expect(get.json.keys.anthropic).toBe("session");
+    expect(get.json.settings).toEqual(settings);
+  });
+
+  it("the key comes from the environment when none is stored", async () => {
+    const port = await start({ ANTHROPIC_API_KEY: "x" });
+    expect((await call(port, "GET", "/api/ai")).json.keys).toEqual({ anthropic: "env", openai: "none" });
+  });
+
+  it("maxToolCalls outside 1-50 is refused", async () => {
+    const port = await start();
+    for (const maxToolCalls of [0, 51, 1.5]) {
+      expect((await call(port, "PUT", "/api/ai", { settings: { ...settings, maxToolCalls } })).status).toBe(400);
+    }
+  });
+
+  it("GET /api/ai/models reports an unreachable Ollama as an error, not a failure", async () => {
+    const port = await start();
+    const res = await call(port, "GET", `/api/ai/models?provider=ollama&baseUrl=${encodeURIComponent("http://127.0.0.1:9")}`);
+    expect(res.status).toBe(200);
+    expect(res.json.models).toEqual([]);
+    expect(res.json.error).toBeTruthy();
+  });
+});
 
 describe("studio API", () => {
   it("never returns or stores a password", async () => {

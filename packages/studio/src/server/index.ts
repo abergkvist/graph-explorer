@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import type { AddressInfo } from "node:net";
+import { createModelFactory, type ModelFactory } from "./agent/providers.ts";
 import { createConnections } from "./connections.ts";
 import { createHttpServer } from "./http.ts";
 import { studioDir } from "./paths.ts";
@@ -40,6 +41,8 @@ export async function startStudio(options: {
   argv: string[];
   html: () => string;
   exampleStore: string;
+  /** Tests inject a mock model here. */
+  makeModel?: ModelFactory;
 }): Promise<{ url: string; close(): Promise<void> }> {
   let args;
   try {
@@ -49,9 +52,10 @@ export async function startStudio(options: {
     process.exit(1);
   }
   const store = openStore(studioDir(), [{ kind: "relate", name: "Example: trains", store: options.exampleStore }]);
-  const connections = createConnections(store, createSecrets());
+  const secrets = createSecrets();
+  const connections = createConnections(store, secrets);
   const token = randomBytes(32).toString("base64url");
-  const server = createHttpServer({ token, html: options.html, routes: studioRoutes(connections, store) });
+  const server = createHttpServer({ token, html: options.html, routes: studioRoutes(connections, store, { secrets, makeModel: options.makeModel ?? createModelFactory(secrets) }) });
 
   await new Promise<void>((resolve) => {
     server.once("error", (error: NodeJS.ErrnoException) => {

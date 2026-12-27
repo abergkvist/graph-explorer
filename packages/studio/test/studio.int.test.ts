@@ -28,8 +28,10 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "studio-int-"));
   const store = openStore(dir, []);
   // A rejecting keychain, so the real one is never touched.
-  connections = createConnections(store, createSecrets(() => Promise.reject(new Error("none"))));
-  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store) });
+  const secrets = createSecrets(() => Promise.reject(new Error("none")));
+  connections = createConnections(store, secrets);
+  const env = {};
+  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, env, makeModel: async () => { throw new Error("no model in this test"); } }) });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
 });

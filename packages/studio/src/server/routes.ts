@@ -8,7 +8,10 @@ import {
 } from "@mcp-graph-explorer/core";
 import { z } from "zod";
 import type { Connections } from "./connections.ts";
+import type { AiState, KeyPlace } from "../api.ts";
+import { type ModelFactory, findKey, KEY_ENV, keyId, listModels, type KeyedProvider } from "./agent/providers.ts";
 import { ApiFailure, type Route, type StreamRoute } from "./http.ts";
+import type { Secrets } from "./secrets.ts";
 import type { Store } from "./store.ts";
 
 // A password in the URI would end up in studio.json, the connection list and error text.
@@ -42,6 +45,18 @@ const viewQuery = z.object({
   connect: z.union([z.literal("auto"), z.boolean()]).optional(),
 });
 const queryBody = z.object({ query: viewQuery });
+const aiBody = z.object({
+  settings: z.object({
+    provider: z.enum(["anthropic", "openai", "ollama"]),
+    model: z.string().min(1),
+    baseUrl: z.string().min(1).optional(),
+    maxToolCalls: z.number().int().min(1).max(50),
+  }),
+  key: z.string().optional(),
+  remember: z.boolean().default(false),
+});
+const keyedProvider = z.enum(["anthropic", "openai"]);
+const modelsQuery = z.object({ provider: z.enum(["anthropic", "openai", "ollama"]), baseUrl: z.string().optional() });
 const expandBody = z.object({ nodeId: z.string() });
 const savedBody = z.object({ name: z.string().min(1), query: viewQuery, connectionId: z.string().optional() });
 
@@ -65,8 +80,60 @@ function mapAuthFailures<R extends Route | StreamRoute>(routes: R[]): R[] {
   })) as R[];
 }
 
-export function studioRoutes(connections: Connections, store: Store): Route[] {
-  return mapAuthFailures(routeList(connections, store));
+export interface AiDeps {
+  secrets: Secrets;
+  makeModel: ModelFactory;
+  env?: NodeJS.ProcessEnv;
+}
+
+export function studioRoutes(connections: Connections, store: Store, ai: AiDeps): Route[] {
+  return mapAuthFailures([...routeList(connections, store), ...aiRoutes(store, ai)]);
+}
+
+function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[] {
+  const place = async (provider: KeyedProvider): Promise<KeyPlace> => {
+    const stored = await secrets.where(keyId(provider));
+    return stored !== "none" ? stored : env[KEY_ENV[provider]] ? "env" : "none";
+  };
+  const state = async (): Promise<AiState> => ({
+    settings: store.ai(),
+    keys: { anthropic: await place("anthropic"), openai: await place("openai") },
+  });
+
+  return [
+    { method: "GET", path: "/api/ai", handle: state },
+    {
+      method: "PUT",
+      path: "/api/ai",
+      handle: async ({ body }) => {
+        const { settings, key, remember } = aiBody.parse(body);
+        if (key && settings.provider !== "ollama") await secrets.set(keyId(settings.provider), key, remember);
+        store.saveAi(settings);
+        return state();
+      },
+    },
+    {
+      method: "DELETE",
+      path: "/api/ai/key/:provider",
+      handle: async ({ params }) => {
+        await secrets.delete(keyId(keyedProvider.parse(params.provider)));
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/ai/models",
+      handle: async ({ query }) => {
+        const { provider, baseUrl } = modelsQuery.parse({ provider: query.get("provider"), baseUrl: query.get("baseUrl") ?? undefined });
+        const key = provider === "ollama" ? undefined : await findKey(provider, secrets, env);
+        try {
+          return { models: await listModels({ provider, baseUrl: baseUrl || undefined }, key) };
+        } catch (error) {
+          const text = error instanceof Error ? error.message : String(error);
+          return { models: [], error: key ? text.replaceAll(key, "***") : text };
+        }
+      },
+    },
+  ];
 }
 
 function routeList(connections: Connections, store: Store): Route[] {

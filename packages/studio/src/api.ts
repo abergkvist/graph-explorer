@@ -10,3 +10,10 @@ export interface HistoryEntry { id: string; connectionId: string; query: ViewQue
 export interface SavedQuery { id: string; name: string; query: ViewQuery; connectionId?: string }
 export type ErrorCode = "FORBIDDEN" | "NOT_FOUND" | "INVALID_ARGUMENT" | "PASSWORD_REQUIRED" | "AUTH_FAILED" | "AI_NOT_CONFIGURED" | "QUERY_FAILED";
 export interface ApiError { error: { code: ErrorCode; message: string } }
+
+export type ProviderId = "anthropic" | "openai" | "ollama";
+export interface AiSettings { provider: ProviderId; model: string; baseUrl?: string; maxToolCalls: number }
+/** Where a key is kept, never what it is. */
+export type KeyPlace = "keychain" | "session" | "env" | "none";
+export interface AiState { settings?: AiSettings; keys: Record<"anthropic" | "openai", KeyPlace> }
+export interface ModelInfo { id: string; name?: string; tools?: boolean }
