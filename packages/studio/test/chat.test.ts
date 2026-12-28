@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chips, contextFor, fallbackQuery, stepOf, withoutChip } from "../src/app/chat.ts";
+import { chips, contextFor, fallbackQuery, shortSummary, stepOf, withoutChip } from "../src/app/chat.ts";
 
 const tab = { title: "Query 1", draft: "MATCH (s:Station)\nRETURN s", selection: "RETURN s", error: "Unknown function" };
 const node = { id: "4", labels: ["Station"], caption: "Odenplan", color: "#3b6fd4" };
@@ -74,5 +74,19 @@ describe("fallbackQuery", () => {
 
   it("is undefined without a successful query", () => {
     expect(fallbackQuery([ran("MATCH (b", { error: "Syntax error" }), { type: "tool-get_schema", state: "output-available" }])).toBeUndefined();
+  });
+});
+
+describe("shortSummary", () => {
+  it("keeps the counts and the cut, not the node ids or rows", () => {
+    const summary = [
+      "Graph: 12 nodes, 14 relationships",
+      "Labels: Station (12)",
+      "Most connected:",
+      "- Station Falun (4:abc:17)",
+      "Cut: only the first 1,000 rows were read.",
+    ].join("\n");
+    expect(shortSummary(summary)).toBe("Graph: 12 nodes, 14 relationships\nCut: only the first 1,000 rows were read.");
+    expect(shortSummary('Table: n\n[1]\n[2]')).toBe("Table: n");
   });
 });

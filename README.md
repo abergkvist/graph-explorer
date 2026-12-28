@@ -502,7 +502,7 @@ client may keep with the conversation (Claude Desktop does).
   and a query that changes data is refused before the database sees it. A change it suggests is not
   run: it opens in a tab without running, and you press Run.
 - **The assistant does not reach outside the database.** It refuses `LOAD CSV` and calls under
-  `apoc.load`, `apoc.import`, `apoc.export`, `apoc.cypher`, `apoc.periodic`, `apoc.do`, `apoc.when` and `apoc.case` (and
+  `apoc.load`, `apoc.import`, `apoc.export`, `apoc.cypher`, `apoc.periodic`, `apoc.do`, `apoc.when`, `apoc.case` and `apoc.spatial.geocode` (and
   Memgraph's `json_util` and `migrate`), which read files or URLs, or run Cypher from a string. It
   passes such a query to you instead, and it opens in a tab without running. This applies only to the
   assistant: the editor and the MCP server still run `LOAD CSV` and `apoc.load`, so imports work.
@@ -519,7 +519,7 @@ client may keep with the conversation (Claude Desktop does).
 - **What is sent to the provider:** the schema, with example values; the data of the queries the
   assistant runs (up to 100 nodes, 100 relationships and 20,000 characters per call), the query plans
   it asks for, and summaries of the queries it suggests (including up to 50 table rows); the chat so far,
-  without the tool calls and outputs of earlier questions; and with each question its context, as data in the question: the active tab's
+  without the tool calls, outputs and thinking of earlier questions; and with each question its context, as data in the question: the active tab's
   query, the editor selection, the selected node (id, labels and caption) and the last query error.
   With Ollama this stays on your machine; with Claude and ChatGPT it goes to Anthropic or OpenAI.
 - Memgraph cannot PROFILE inside a transaction, so the assistant gets only EXPLAIN plans there.
@@ -529,6 +529,10 @@ client may keep with the conversation (Claude Desktop does).
 At most 1,000 rows, 500 nodes and 2,000 relationships per result, a 30 second query timeout, and a
 size limit on what the view receives. The model and the view are told how many of
 how many were loaded; above 1,000 rows the total is a lower bound.
+
+- A query that starts with `PROFILE` runs to the end, past the first 1,000 rows, so that its profile
+  is complete. Only the first 1,000 rows are returned, but on a large graph it takes as long as the
+  whole query.
 
 - Relate holds the whole result of a query in memory before it is cut, so a query that produces
   millions of rows can use gigabytes. The 30 second timeout is the only bound.

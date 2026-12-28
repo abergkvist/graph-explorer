@@ -97,6 +97,7 @@ describe("guardOutside", () => {
     "CALL apoc.load.json('https://example.com/x.json') YIELD value RETURN value",
     'CALL apoc.cypher.run("LOAD CSV FROM \'https://example.com/x\' AS r RETURN r", {}) YIELD value RETURN value',
     'CALL apoc.when(true, "LOAD CSV FROM \'file:///x.csv\' AS r RETURN r", "", {}) YIELD value RETURN value',
+    "CALL apoc.spatial.geocode('Falun') YIELD location RETURN location",
     'CALL apoc.case([true, "LOAD CSV FROM \'file:///x.csv\' AS r RETURN r"], "", {}) YIELD value RETURN value',
   ])("refuses %s", async (query) => {
     const { run, guarded } = runner();
