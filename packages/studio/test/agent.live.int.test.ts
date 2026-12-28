@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ProviderId } from "../src/api.ts";
-import { createModelFactory, listModels } from "../src/server/agent/providers.ts";
+import { createModelFactory, listModels, type ListedProvider } from "../src/server/agent/providers.ts";
+import { createChatGpt } from "../src/server/chatgpt.ts";
 import { createConnections } from "../src/server/connections.ts";
 import { createHttpServer } from "../src/server/http.ts";
 import { studioRoutes } from "../src/server/routes.ts";
@@ -17,7 +17,7 @@ import { openStore } from "../src/server/store.ts";
 // STUDIO_LIVE_<PROVIDER>_MODEL picks the model; otherwise the provider's first listed one (for Ollama, one that calls tools).
 const live = process.env.STUDIO_LIVE_AI === "1";
 const ollamaUp = live && (await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false));
-const providers: { provider: ProviderId; on: boolean }[] = [
+const providers: { provider: ListedProvider; on: boolean }[] = [
   { provider: "anthropic", on: live && !!process.env.ANTHROPIC_API_KEY },
   { provider: "openai", on: live && !!process.env.OPENAI_API_KEY },
   { provider: "ollama", on: ollamaUp },
@@ -36,7 +36,8 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "studio-live-"));
   store = openStore(dir);
   connectionId = store.saveConnection({ kind: "relate", name: "Trains", store: trains }).id;
-  const routes = studioRoutes(createConnections(store, secrets), store, { secrets, makeModel: createModelFactory(secrets) });
+  const chatgpt = createChatGpt({ store, secrets });
+  const routes = studioRoutes(createConnections(store, secrets), store, { secrets, chatgpt, makeModel: createModelFactory(secrets, chatgpt) });
   server = createHttpServer({ token, html: () => "", routes });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;

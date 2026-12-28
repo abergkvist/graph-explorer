@@ -11,11 +11,13 @@ export interface SavedQuery { id: string; name: string; query: ViewQuery; connec
 export type ErrorCode = "FORBIDDEN" | "NOT_FOUND" | "INVALID_ARGUMENT" | "PASSWORD_REQUIRED" | "AUTH_FAILED" | "AI_NOT_CONFIGURED" | "QUERY_FAILED";
 export interface ApiError { error: { code: ErrorCode; message: string } }
 
-export type ProviderId = "anthropic" | "openai" | "ollama";
+export type ProviderId = "anthropic" | "openai" | "chatgpt" | "ollama";
 export interface AiSettings { provider: ProviderId; model: string; baseUrl?: string; maxToolCalls: number }
 /** Where a key is kept, never what it is. */
 export type KeyPlace = "keychain" | "session" | "env" | "none";
-export interface AiState { settings?: AiSettings; keys: Record<"anthropic" | "openai", KeyPlace> }
+export interface AiState { settings?: AiSettings; keys: Record<"anthropic" | "openai", KeyPlace>; chatgpt: ChatGptState }
+/** The sign-in with a ChatGPT account. `known`: the account has signed in here before. `pending`: waiting for the browser. */
+export interface ChatGptState { place: "keychain" | "session" | "none"; email?: string; known: boolean; pending: boolean; error?: string }
 export interface ModelInfo { id: string; name?: string; tools?: boolean }
 
 /** What the user is looking at, sent with each question. */

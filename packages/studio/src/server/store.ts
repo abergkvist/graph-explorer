@@ -19,7 +19,12 @@ export interface Store {
   deleteQuery(id: string): boolean;
   ai(): AiSettings | undefined;
   saveAi(settings: AiSettings): void;
+  chatgpt(): ChatGptRegistration | undefined;
+  saveChatGpt(registration: ChatGptRegistration): void;
 }
+
+/** What OpenAI knows this studio as. No secrets: it is kept after signing out, so the next sign-in reuses it. */
+export interface ChatGptRegistration { hostId: string; clientId?: string; subject?: string }
 
 interface Data {
   version: 1;
@@ -27,6 +32,7 @@ interface Data {
   history: HistoryEntry[]; // oldest first on disk
   saved: SavedQuery[];
   ai?: AiSettings;
+  chatgpt?: ChatGptRegistration;
 }
 
 export function openStore(dir: string): Store {
@@ -52,7 +58,8 @@ export function openStore(dir: string): Store {
       if (parsed.ai !== undefined && (typeof parsed.ai !== "object" || parsed.ai === null || Array.isArray(parsed.ai))) {
         throw new Error('"ai" is not an object');
       }
-      data = { version: 1, connections: parsed.connections ?? [], history: parsed.history ?? [], saved: parsed.saved ?? [], ai: parsed.ai };
+      if (parsed.chatgpt !== undefined && typeof parsed.chatgpt?.hostId !== "string") throw new Error('"chatgpt" has no hostId');
+      data = { version: 1, connections: parsed.connections ?? [], history: parsed.history ?? [], saved: parsed.saved ?? [], ai: parsed.ai, chatgpt: parsed.chatgpt };
     } catch (e) {
       // Never overwrite a file we could not read: it may be the user's only copy.
       throw new Error(`Cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
@@ -112,6 +119,11 @@ export function openStore(dir: string): Store {
     ai: () => data.ai,
     saveAi(settings) {
       data.ai = settings;
+      flush();
+    },
+    chatgpt: () => data.chatgpt,
+    saveChatGpt(registration) {
+      data.chatgpt = registration;
       flush();
     },
   };

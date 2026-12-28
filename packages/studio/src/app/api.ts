@@ -111,6 +111,9 @@ export const aiState = () => send<AiState>("GET", "/api/ai");
 export const saveAi = (settings: AiSettings, options: { key?: string; remember?: boolean } = {}) =>
   send<AiState>("PUT", "/api/ai", { settings, key: options.key, remember: options.remember ?? false });
 export const forgetKey = (provider: "anthropic" | "openai") => send<void>("DELETE", `/api/ai/key/${provider}`);
+/** Returns OpenAI's page to open; aiState tells when the user is done there. */
+export const signInToChatGpt = (options: { remember: boolean; newAccount: boolean }) => send<{ url: string }>("POST", "/api/ai/chatgpt/sign-in", options);
+export const signOutOfChatGpt = () => send<{ revoked: boolean }>("DELETE", "/api/ai/chatgpt");
 /** A typed key goes in the body of a POST, never in a URL. */
 export const listModels = (provider: AiSettings["provider"], baseUrl?: string, key?: string) =>
   key

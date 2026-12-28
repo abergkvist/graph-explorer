@@ -33,11 +33,13 @@ import {
 } from "@graph-explorer/ui-core";
 import { toast } from "@graph-explorer/ui-core/toast";
 import type { AiState, ModelInfo, ProviderId } from "../../api.ts";
+import { ChatGptAccount } from "./chatgpt-account.tsx";
 import { forgetKey, listModels, saveAi, aiState } from "../api.ts";
 
 const PROVIDERS: Record<ProviderId, { label: string; from: string; keyEnv?: string; keyUrl?: string; subscription?: string }> = {
   anthropic: { label: "Claude (Anthropic)", from: "Anthropic", keyEnv: "ANTHROPIC_API_KEY", keyUrl: "https://console.anthropic.com/settings/keys", subscription: "A Claude subscription" },
-  openai: { label: "ChatGPT (OpenAI API)", from: "OpenAI", keyEnv: "OPENAI_API_KEY", keyUrl: "https://platform.openai.com/api-keys", subscription: "A ChatGPT subscription" },
+  chatgpt: { label: "ChatGPT (your plan)", from: "ChatGPT" },
+  openai: { label: "OpenAI (API key)", from: "OpenAI", keyEnv: "OPENAI_API_KEY", keyUrl: "https://platform.openai.com/api-keys", subscription: "A ChatGPT plan" },
   ollama: { label: "Ollama (local)", from: "Ollama" },
 };
 const keyNames = { anthropic: "Anthropic", openai: "OpenAI" } as const;
@@ -148,11 +150,20 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
   const keyRef = useRef(key);
   keyRef.current = key;
 
+  const signedIn = state.chatgpt.place !== "none";
+
   useEffect(() => {
     let current = true;
+    if (provider === "chatgpt" && !signedIn) {
+      // Nothing to list yet, and the account field says what to do.
+      setModels([]);
+      setModelsError(undefined);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setModelsError(undefined);
-    listModels(provider, provider === "ollama" ? baseUrlRef.current.trim() || undefined : undefined, provider !== "ollama" ? keyRef.current.trim() || undefined : undefined)
+    listModels(provider, provider === "ollama" ? baseUrlRef.current.trim() || undefined : undefined, provider === "anthropic" || provider === "openai" ? keyRef.current.trim() || undefined : undefined)
       .then(
         (result) => ({ models: result.models, error: result.error }),
         (e: unknown) => ({ models: [] as ModelInfo[], error: e instanceof Error ? e.message : String(e) }),
@@ -164,14 +175,16 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
         setLoading(false);
         if (clearUnlisted.current && !result.error) setModel((m) => (result.models.some((x) => x.id === m) ? m : ""));
         clearUnlisted.current = false;
+        // The first is the one ChatGPT puts first.
+        if (provider === "chatgpt" && result.models[0]) setModel((m) => m || result.models[0]!.id);
       });
     return () => {
       current = false;
     };
-  }, [provider, reload]);
+  }, [provider, reload, signedIn]);
 
   const info = PROVIDERS[provider];
-  const keyed = provider !== "ollama";
+  const keyed = provider === "anthropic" || provider === "openai";
   const place = keyed ? state.keys[provider] : "none";
   const calls = Number(maxToolCalls);
   const callsValid = maxToolCalls.trim() !== "" && Number.isInteger(calls) && calls >= 1 && calls <= 50;
@@ -227,7 +240,7 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
     >
       <DialogHeader>
         <DialogTitle>AI settings</DialogTitle>
-        <DialogDescription>The assistant answers with your own key. Keys stay in the studio server; the browser never sees them.</DialogDescription>
+        <DialogDescription>The assistant answers with your own key or ChatGPT plan. Keys and sign-ins stay in the studio server; the browser never sees them.</DialogDescription>
       </DialogHeader>
       <FieldGroup className="gap-4">
         <Field>
@@ -251,6 +264,15 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
             <Input id="ai-base-url" value={baseUrl} placeholder={OLLAMA_DEFAULT} onChange={(e) => setBaseUrl(e.target.value)} onBlur={() => setReload((n) => n + 1)} />
             <FieldDescription>Where Ollama listens. It needs no key.</FieldDescription>
           </Field>
+        )}
+        {provider === "chatgpt" && (
+          <ChatGptAccount
+            state={state}
+            onState={(next) => {
+              onState(next);
+              onSaved(next);
+            }}
+          />
         )}
         <Field>
           <FieldLabel htmlFor="ai-model">Model</FieldLabel>
@@ -311,7 +333,7 @@ function SettingsForm({ state, onClose, onSaved, onState }: { state: AiState; on
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={busy || !model.trim() || !callsValid}>
+        <Button type="submit" size="sm" disabled={busy || !model.trim() || !callsValid || (provider === "chatgpt" && !signedIn)}>
           {busy && <Spinner />}
           Save
         </Button>

@@ -41,6 +41,7 @@ import type { OpenTab } from "../App.tsx";
 import { ApiCallError, CHAT_TOO_LONG, chatFetch, token } from "../api.ts";
 import { chips, fallbackQuery, outputError, shortSummary, toolName, withoutChip, type ChipKey, type ToolPart } from "../chat.ts";
 import { isWrite } from "./connection-bar.tsx";
+import { ManageUsage } from "./chatgpt-account.tsx";
 import { ToolStep } from "./tool-step.tsx";
 
 /** A connection's chat. It lives in App, so it keeps streaming while the panel is closed or shows another connection. */
@@ -155,11 +156,16 @@ function Answer({ message, question, streaming, ended, connection, replaceable, 
 }
 
 /** What to show for a failed request: the server's or the stream's message, and which buttons. */
-function failure(error: Error): { message: string; settings: boolean; newChat: boolean } {
+function failure(error: Error): { message: string; settings: boolean; newChat: boolean; usage?: boolean } {
   if (error instanceof ApiCallError) {
     return { message: error.message, settings: error.code === "AI_NOT_CONFIGURED", newChat: error.message === CHAT_TOO_LONG };
   }
-  return { message: error.message, settings: /key was refused/.test(error.message), newChat: false };
+  return {
+    message: error.message,
+    settings: /key was refused|ChatGPT refused|cannot use its plan/.test(error.message),
+    newChat: false,
+    usage: /ChatGPT usage limit/.test(error.message),
+  };
 }
 
 export function AssistantPanel({
@@ -274,7 +280,7 @@ export function AssistantPanel({
           <Empty>
             <EmptyHeader>
               <EmptyTitle>Set up the assistant</EmptyTitle>
-              <EmptyDescription>Choose Claude, ChatGPT or a local Ollama model, and add a key.</EmptyDescription>
+              <EmptyDescription>Use your ChatGPT plan, an API key for Claude or OpenAI, or a local Ollama model.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button size="sm" onClick={onOpenSettings}>
@@ -364,6 +370,7 @@ export function AssistantPanel({
                     </Button>
                   )
                 )}
+                {shownError.usage && <ManageUsage />}
                 {shownError.settings && (
                   <Button size="xs" variant="outline" className="text-foreground" onClick={onOpenSettings}>
                     AI settings
@@ -385,6 +392,11 @@ export function AssistantPanel({
           textareaRef={prompt}
           footer={(streaming || toolCalls > 0) && `${toolCalls} of ${maxToolCalls} tool calls`}
         />
+        {ai?.settings?.provider === "chatgpt" && ai.chatgpt.place !== "none" && (
+          <p className="text-xs text-muted-foreground">
+            Using ChatGPT plan · <ManageUsage />
+          </p>
+        )}
       </div>
     </aside>
   );
