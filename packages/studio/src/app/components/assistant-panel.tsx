@@ -80,12 +80,14 @@ export function stopAnswer(session: ChatSession): void {
 
 const SUGGESTIONS = ["What is in this graph?", "Which nodes have the most relationships?", "Explain the query in my editor"];
 const textOf = (message: UIMessage) => message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+/** A question on one line: the name of the tabs opened from its answer. */
+const tabTitle = (question: UIMessage | undefined) => (question ? textOf(question).replace(/\s+/g, " ").trim().slice(0, 80) : "");
 
-function SuggestedQueryBlock({ suggestion, title, connection, replaceable, openTab }: { suggestion: SuggestedQuery; title?: string; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
+function SuggestedQueryBlock({ suggestion, title, question, connection, replaceable, openTab }: { suggestion: SuggestedQuery; title?: string; question: string; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
   const { query, summary, writes } = suggestion;
   // Shown like a write, but it may only read: the server checks writes first, so this one does not write.
   const outside = writes && summary === OUTSIDE_SUMMARY;
-  const open = () => openTab({ connectionId: connection.id, draft: query.answer_query, title: "Assistant", run: !writes });
+  const open = () => openTab({ connectionId: connection.id, draft: query.answer_query, title: question || "Assistant", run: !writes });
   return (
     <div className="grid gap-2">
       <CodeBlockView code={query.answer_query} language="cypher" title={title ?? (writes && !outside ? "Suggested change" : "Suggested query")} />
@@ -124,7 +126,7 @@ function SuggestedQueryBlock({ suggestion, title, connection, replaceable, openT
 }
 
 /** An answer's parts in order: text as Markdown, tool calls as steps, the suggested query as its own block. */
-function Answer({ message, streaming, ended, connection, replaceable, openTab }: { message: UIMessage; streaming: boolean; ended: boolean; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
+function Answer({ message, question, streaming, ended, connection, replaceable, openTab }: { message: UIMessage; question: string; streaming: boolean; ended: boolean; connection: Connection; replaceable: boolean; openTab: OpenTab }) {
   const blocks: ReactNode[] = [];
   let steps: ReactNode[] = [];
   const flush = () => {
@@ -139,7 +141,7 @@ function Answer({ message, streaming, ended, connection, replaceable, openTab }:
       const tool = part as ToolPart;
       if (toolName(tool) === "suggest_query" && tool.state === "output-available" && outputError(tool.output) === undefined) {
         flush();
-        blocks.push(<SuggestedQueryBlock key={index} suggestion={tool.output as SuggestedQuery} connection={connection} replaceable={replaceable} openTab={openTab} />);
+        blocks.push(<SuggestedQueryBlock key={index} suggestion={tool.output as SuggestedQuery} question={question} connection={connection} replaceable={replaceable} openTab={openTab} />);
       } else steps.push(<ToolStep key={index} part={tool} ended={ended} />);
     }
   });
@@ -147,7 +149,7 @@ function Answer({ message, streaming, ended, connection, replaceable, openTab }:
   // Only a finished answer: the query the assistant ran last stands in for a suggestion it did not make.
   const fallback = streaming ? undefined : fallbackQuery(message.parts.filter(isToolUIPart) as ToolPart[]);
   if (fallback) {
-    blocks.push(<SuggestedQueryBlock key="fallback" suggestion={{ query: fallback, summary: "", writes: false }} title="Last query the assistant ran" connection={connection} replaceable={replaceable} openTab={openTab} />);
+    blocks.push(<SuggestedQueryBlock key="fallback" suggestion={{ query: fallback, summary: "", writes: false }} title="Last query the assistant ran" question={question} connection={connection} replaceable={replaceable} openTab={openTab} />);
   }
   return <>{blocks}</>;
 }
@@ -313,6 +315,7 @@ export function AssistantPanel({
                             <MessageContent>
                               <Answer
                                 message={message}
+                                question={tabTitle(turnUser)}
                                 streaming={isLast && streaming}
                                 ended={!(isLast && streaming)}
                                 connection={connection}
@@ -391,7 +394,7 @@ function ChipRow({ context, draftTitle, nodeColor, onRemove }: { context: ChatCo
   const list = chips(context, draftTitle);
   if (!list.length) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex min-w-0 flex-wrap gap-1.5">
       {list.map(({ key, label }) => (
         <Badge key={key} variant="outline" className="max-w-full gap-1 pr-0.5">
           {key === "draft" && <FileCode />}
