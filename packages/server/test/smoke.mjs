@@ -21,6 +21,7 @@ try {
 
   await client.connect(new StdioClientTransport({
     command: join(project, "node_modules/.bin/mcp-graph-explorer"),
+    args: ["mcp"],
     env: {
       PATH: process.env.PATH,
       GRAPH_STORE: join(installed, "dist/example.rl"),

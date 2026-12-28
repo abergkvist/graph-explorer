@@ -9,7 +9,7 @@ import { studioRoutes } from "./routes.ts";
 import { createSecrets } from "./secrets.ts";
 import { openStore } from "./store.ts";
 
-const USAGE = "Usage: mcp-graph-explorer studio [--port <0-65535>] [--no-open]";
+const USAGE = "Usage: graph-explorer [studio] [--port <0-65535>] [--no-open]";
 
 export function parseStudioArgs(argv: string[]): { port: number; open: boolean } {
   let port = 7400;

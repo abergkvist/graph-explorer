@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { adapterFor, createRelateRunner, createRunner, readOntology, type OntologyFile } from "@mcp-graph-explorer/core";
+import { parseCommand } from "./cli.ts";
 import { loadConfig } from "./config.ts";
 import { createSelectionStore } from "./selection.ts";
 import { createServer } from "./server.ts";
@@ -71,8 +72,13 @@ const studioHtml = () => {
   }
 };
 
+const command = parseCommand(process.argv.slice(2), process.stdin.isTTY === true);
+if (command.run === "usage") {
+  console.error(command.message);
+  process.exit(command.exitCode);
+}
 // The studio needs no GRAPH_* settings, so it runs before anything MCP-specific.
-if (process.argv[2] === "studio") {
+if (command.run === "studio") {
   const { startStudio } = await import("@mcp-graph-explorer/studio/server");
-  await startStudio({ argv: process.argv.slice(3), html: studioHtml, exampleStore: fileURLToPath(new URL("./example.rl", import.meta.url)) });
+  await startStudio({ argv: command.argv, html: studioHtml, exampleStore: fileURLToPath(new URL("./example.rl", import.meta.url)) });
 } else serveMcp();
