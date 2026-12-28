@@ -1,5 +1,5 @@
-import type { GraphResult, ViewQuery } from "@mcp-graph-explorer/normalizer";
-import { nodeName, type Captions, type Selection } from "@mcp-graph-explorer/ui-core/model";
+import type { GraphResult, ViewQuery } from "@graph-explorer/normalizer";
+import { nodeName, type Captions, type Selection } from "@graph-explorer/ui-core/model";
 
 /**
  * Accepts only payloads that can be drawn; old or foreign ones become undefined.

@@ -3,7 +3,7 @@ import { MultiDirectedGraph } from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import Sigma from "sigma";
 import { extremityArrow, pathCurved, pathLine, pathLoop, sdfCircle, sdfDiamond, sdfSquare, sdfTriangle } from "sigma/rendering";
-import type { GraphResult } from "@mcp-graph-explorer/normalizer";
+import type { GraphResult } from "@graph-explorer/normalizer";
 import { circularPositions, expansionPositions, geographicPositions, type LayoutName, type Position } from "./layouts.ts";
 import { labelStyles, nodeName, selectionFocus, type Captions, type Selection } from "./model.ts";
 import { PALETTE, type Theme } from "./palette.ts";

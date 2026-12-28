@@ -12,7 +12,7 @@ import {
   summarize,
   type DialectAdapter,
   type QueryRunner,
-} from "@mcp-graph-explorer/core";
+} from "@graph-explorer/core";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { OUTSIDE_SUMMARY, type SuggestedQuery } from "../../api.ts";

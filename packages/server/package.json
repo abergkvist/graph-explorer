@@ -51,10 +51,10 @@
     "@relate/relate": "1.4.0"
   },
   "devDependencies": {
-    "@mcp-graph-explorer/core": "workspace:*",
-    "@mcp-graph-explorer/normalizer": "workspace:*",
-    "@mcp-graph-explorer/studio": "workspace:*",
-    "@mcp-graph-explorer/view": "workspace:*",
+    "@graph-explorer/core": "workspace:*",
+    "@graph-explorer/normalizer": "workspace:*",
+    "@graph-explorer/studio": "workspace:*",
+    "@graph-explorer/view": "workspace:*",
     "@modelcontextprotocol/client": "^2.4.0",
     "esbuild": "^0.28.2"
   }

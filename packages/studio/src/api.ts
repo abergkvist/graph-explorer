@@ -1,4 +1,4 @@
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { ViewQuery } from "@graph-explorer/normalizer";
 
 export type AccessMode = "read" | "write";
 export type ConnectionSettings =

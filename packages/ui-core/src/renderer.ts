@@ -1,4 +1,4 @@
-import type { GraphResult } from "@mcp-graph-explorer/normalizer";
+import type { GraphResult } from "@graph-explorer/normalizer";
 import type { LayoutName } from "./layouts.ts";
 import type { Captions, Selection } from "./model.ts";
 

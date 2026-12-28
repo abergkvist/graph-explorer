@@ -1,5 +1,5 @@
-import type { GraphResult, ViewQuery } from "@mcp-graph-explorer/normalizer";
-import { cutText } from "@mcp-graph-explorer/normalizer/graph";
+import type { GraphResult, ViewQuery } from "@graph-explorer/normalizer";
+import { cutText } from "@graph-explorer/normalizer/graph";
 
 /** The query to run from what is in the editors; undefined when there is nothing to run. */
 export function editedQuery(original: ViewQuery, answer: string, context: string): ViewQuery | undefined {

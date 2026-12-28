@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cutText, mergeGraphs } from "@mcp-graph-explorer/normalizer/graph";
-import type { GraphResult } from "@mcp-graph-explorer/normalizer";
+import { cutText, mergeGraphs } from "@graph-explorer/normalizer/graph";
+import type { GraphResult } from "@graph-explorer/normalizer";
 import { Button } from "./components/ui/button.tsx";
 import { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.tsx";
 import { cellText, DataTable } from "./components/data-table.tsx";

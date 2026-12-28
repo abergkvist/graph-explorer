@@ -29,9 +29,9 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import type { Connection, ConnectionSettings } from "../../api.ts";
-import { toast } from "@mcp-graph-explorer/ui-core/toast";
+import { toast } from "@graph-explorer/ui-core/toast";
 import { deleteConnection, saveConnection } from "../api.ts";
 
 // The server checks the dialect; this is only the list to choose from.

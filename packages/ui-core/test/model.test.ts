@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GraphResult } from "@mcp-graph-explorer/normalizer";
+import type { GraphResult } from "@graph-explorer/normalizer";
 import { cutNote, editedQuery, labelStyles, nodeName, pickView, searchNodes, selectionFocus, writeNote } from "../src/model.ts";
 
 const result = (partial: Partial<GraphResult>): GraphResult => ({

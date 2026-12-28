@@ -6,7 +6,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import { store, stored } from "../storage.ts";
 
 type Panel = "schema" | "history" | "saved";

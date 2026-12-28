@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { SchemaNames, ViewQuery } from "@graph-explorer/normalizer";
 import { Button } from "./ui/button.tsx";
 import { editedQuery, mayChangeSchema } from "../model.ts";
 import { CodeEditor } from "./code-editor.tsx";

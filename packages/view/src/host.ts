@@ -1,9 +1,9 @@
 // Everything that talks to the MCP host.
 import { useEffect, useMemo, useState } from "react";
 import { App } from "@modelcontextprotocol/ext-apps";
-import type { GraphResult, SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { GraphResult, SchemaNames, ViewQuery } from "@graph-explorer/normalizer";
 import { parseResult } from "./model.ts";
-import type { Theme } from "@mcp-graph-explorer/ui-core";
+import type { Theme } from "@graph-explorer/ui-core";
 
 export type ViewState =
   | { kind: "loading" }
@@ -80,7 +80,7 @@ export function useHost(): Host {
   useEffect(() => {
     // Vite dev server outside a host, or with ?demo=graph|table|value|empty: show example data.
     if (import.meta.env.DEV && (window.parent === window || new URLSearchParams(location.search).has("demo"))) {
-      void import("@mcp-graph-explorer/ui-core/fixtures").then(({ demo }) => {
+      void import("@graph-explorer/ui-core/fixtures").then(({ demo }) => {
         const query = new URLSearchParams(location.search);
         setFrame({ ...initialFrame, theme: query.get("theme") === "dark" ? "dark" : "light", height: "100dvh", canExpand: true });
         setState(stateOf({ structuredContent: demo(query.get("demo") ?? "graph") }));

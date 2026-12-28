@@ -1,4 +1,4 @@
-@import "@mcp-graph-explorer/ui-core/styles.css";
+@import "@graph-explorer/ui-core/styles.css";
 @source ".";
 /* The studio's AI components are not in this view; without this their classes would still end up in its CSS. */
 @source not "../../ui-core/src/components/ai";

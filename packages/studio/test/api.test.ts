@@ -3,7 +3,7 @@ import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardReads, type QueryRunner, type RunResult } from "@mcp-graph-explorer/core";
+import { guardReads, type QueryRunner, type RunResult } from "@graph-explorer/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionSettings } from "../src/api.ts";
 import { createConnections } from "../src/server/connections.ts";

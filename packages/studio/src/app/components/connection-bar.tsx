@@ -17,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   useSidebar,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
 

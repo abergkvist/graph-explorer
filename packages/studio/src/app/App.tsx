@@ -17,9 +17,9 @@ import {
   Spinner,
   TooltipProvider,
   useDefaultLayout,
-} from "@mcp-graph-explorer/ui-core";
-import { toast, Toaster } from "@mcp-graph-explorer/ui-core/toast";
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
+} from "@graph-explorer/ui-core";
+import { toast, Toaster } from "@graph-explorer/ui-core/toast";
+import type { ViewQuery } from "@graph-explorer/normalizer";
 import type { AiState, ChatContext, Connection } from "../api.ts";
 import { aiState, listConnections } from "./api.ts";
 import { contextFor, type PickedNode } from "./chat.ts";

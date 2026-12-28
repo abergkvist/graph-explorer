@@ -531,10 +531,10 @@ The packages:
 - `studio`: the studio's local HTTP server on top of `core`, and its app around `ui-core`, built into one HTML file; private, bundled into `server`, which starts it with `studio`.
 
 To work on `ui-core` without a host or a database, start the fixtures page with
-`pnpm --filter @mcp-graph-explorer/ui-core dev` and open `/?fixture=graph`
+`pnpm --filter @graph-explorer/ui-core dev` and open `/?fixture=graph`
 (also `table`, `value`, `empty`, `cut`; add `&theme=dark`).
 
-To work on the studio, `pnpm --filter @mcp-graph-explorer/studio dev` rebuilds the app on every
+To work on the studio, `pnpm --filter @graph-explorer/studio dev` rebuilds the app on every
 change. Start the built server with `node packages/server/dist/index.js studio`. It serves its own
 copy of the app, so after a change run `pnpm --filter mcp-graph-explorer build` and reload the
 page; restart the server only after changing the studio's server code.
@@ -552,7 +552,7 @@ pnpm smoke              # packs, installs and starts the package
 node packages/server/scripts/make-store.mjs   # rebuilds data/trains.rl from data/source/
 node packages/server/scripts/fetch-source.mjs <GTFS directory>   # refreshes data/source/
 pnpm test:integration   # needs the databases from docker compose
-pnpm --filter @mcp-graph-explorer/view dev   # the view with example data
+pnpm --filter @graph-explorer/view dev   # the view with example data
 ```
 
 ### Adding a dialect

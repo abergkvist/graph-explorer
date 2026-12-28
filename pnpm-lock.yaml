@@ -23,7 +23,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@mcp-graph-explorer/normalizer':
+      '@graph-explorer/normalizer':
         specifier: workspace:*
         version: link:../normalizer
       neo4j-driver:
@@ -58,16 +58,16 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@mcp-graph-explorer/core':
+      '@graph-explorer/core':
         specifier: workspace:*
         version: link:../core
-      '@mcp-graph-explorer/normalizer':
+      '@graph-explorer/normalizer':
         specifier: workspace:*
         version: link:../normalizer
-      '@mcp-graph-explorer/studio':
+      '@graph-explorer/studio':
         specifier: workspace:*
         version: link:../studio
-      '@mcp-graph-explorer/view':
+      '@graph-explorer/view':
         specifier: workspace:*
         version: link:../view
       '@modelcontextprotocol/client':
@@ -95,10 +95,10 @@ importers:
       '@ai-sdk/openai-compatible':
         specifier: ^3.0.112
         version: 3.0.112(zod@4.6.7)
-      '@mcp-graph-explorer/core':
+      '@graph-explorer/core':
         specifier: workspace:*
         version: link:../core
-      '@mcp-graph-explorer/normalizer':
+      '@graph-explorer/normalizer':
         specifier: workspace:*
         version: link:../normalizer
       ai:
@@ -111,7 +111,7 @@ importers:
       '@ai-sdk/react':
         specifier: ^4.0.216
         version: 4.0.216(react@19.3.1)(zod@4.6.7)
-      '@mcp-graph-explorer/ui-core':
+      '@graph-explorer/ui-core':
         specifier: workspace:*
         version: link:../ui-core
       '@tailwindcss/vite':
@@ -172,12 +172,12 @@ importers:
       '@codemirror/view':
         specifier: ~6.43.15
         version: 6.43.15
+      '@graph-explorer/normalizer':
+        specifier: workspace:*
+        version: link:../normalizer
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
-      '@mcp-graph-explorer/normalizer':
-        specifier: workspace:*
-        version: link:../normalizer
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
@@ -251,7 +251,7 @@ importers:
 
   packages/view:
     dependencies:
-      '@mcp-graph-explorer/normalizer':
+      '@graph-explorer/normalizer':
         specifier: workspace:*
         version: link:../normalizer
       '@modelcontextprotocol/client':
@@ -276,7 +276,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@mcp-graph-explorer/ui-core':
+      '@graph-explorer/ui-core':
         specifier: workspace:*
         version: link:../ui-core
       '@tailwindcss/vite':

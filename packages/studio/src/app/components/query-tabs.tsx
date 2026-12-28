@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PenLine, Plus, X } from "lucide-react";
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
-import { Button, Kbd, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, TooltipContent, TooltipTrigger, type Theme } from "@mcp-graph-explorer/ui-core";
+import type { ViewQuery } from "@graph-explorer/normalizer";
+import { Button, Kbd, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, TooltipContent, TooltipTrigger, type Theme } from "@graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { runQuery } from "../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";

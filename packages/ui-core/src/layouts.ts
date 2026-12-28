@@ -1,5 +1,5 @@
 // Deterministic layouts. The force layout lives in the renderer, since it works on the drawn graph.
-import type { GraphEdge, GraphNode } from "@mcp-graph-explorer/normalizer";
+import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
 
 export const LAYOUTS = { force: "Force", geographic: "Geographic", circular: "Circular" } as const;
 export type LayoutName = keyof typeof LAYOUTS;

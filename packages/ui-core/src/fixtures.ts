@@ -1,5 +1,5 @@
-// Made-up example data (not the real network) for `pnpm --filter @mcp-graph-explorer/ui-core dev` and the view dev demo; not part of the production build.
-import type { GraphResult, Json } from "@mcp-graph-explorer/normalizer";
+// Made-up example data (not the real network) for `pnpm --filter @graph-explorer/ui-core dev` and the view dev demo; not part of the production build.
+import type { GraphResult, Json } from "@graph-explorer/normalizer";
 
 const lines = [
   ["Stockholm C", "Uppsala C", "Tierp", "Gävle C", "Storvik", "Falun C", "Borlänge C", "Säter", "Hedemora", "Avesta Krylbo", "Sala", "Uppsala C"],

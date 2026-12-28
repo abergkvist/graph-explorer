@@ -1,5 +1,5 @@
 import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
-import type { SchemaNames } from "@mcp-graph-explorer/normalizer";
+import type { SchemaNames } from "@graph-explorer/normalizer";
 
 const KEYWORDS = (
   "MATCH OPTIONAL WHERE RETURN WITH AS DISTINCT ORDER BY ASC ASCENDING DESC DESCENDING SKIP LIMIT " +

@@ -5,7 +5,7 @@ import { bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting } f
 import { cypher } from "@codemirror/legacy-modes/mode/cypher";
 import { EditorState, Prec } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view";
-import type { SchemaNames } from "@mcp-graph-explorer/normalizer";
+import type { SchemaNames } from "@graph-explorer/normalizer";
 import { tags } from "@lezer/highlight";
 import { completeKeyword, completeNames } from "../completion.ts";
 
