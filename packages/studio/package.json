@@ -1,5 +1,5 @@
 {
-  "name": "@mcp-graph-explorer/studio",
+  "name": "@graph-explorer/studio",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -20,8 +20,8 @@
     "@ai-sdk/anthropic": "^4.0.128",
     "@ai-sdk/openai": "^4.0.144",
     "@ai-sdk/openai-compatible": "^3.0.112",
-    "@mcp-graph-explorer/core": "workspace:*",
-    "@mcp-graph-explorer/normalizer": "workspace:*",
+    "@graph-explorer/core": "workspace:*",
+    "@graph-explorer/normalizer": "workspace:*",
     "ai": "^7.1.20",
     "zod": "^4.6.7"
   },
@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@ai-sdk/react": "^4.0.216",
-    "@mcp-graph-explorer/ui-core": "workspace:*",
+    "@graph-explorer/ui-core": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

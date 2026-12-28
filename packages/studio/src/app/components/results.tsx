@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PenLine, X } from "lucide-react";
-import type { GraphResult, ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { GraphResult, ViewQuery } from "@graph-explorer/normalizer";
 import {
   Button,
   Empty,
@@ -23,7 +23,7 @@ import {
   writeNote,
   type ResultViewState,
   type Theme,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import { expand } from "../api.ts";
 import type { PickedNode } from "../chat.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";

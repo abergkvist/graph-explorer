@@ -7,8 +7,8 @@ import {
   dialects,
   type DialectAdapter,
   type QueryRunner,
-} from "@mcp-graph-explorer/core";
-import type { Dialect } from "@mcp-graph-explorer/normalizer";
+} from "@graph-explorer/core";
+import type { Dialect } from "@graph-explorer/normalizer";
 import type { Connection, ConnectionSettings } from "../api.ts";
 import { ApiFailure } from "./http.ts";
 import type { Secrets } from "./secrets.ts";

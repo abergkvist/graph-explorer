@@ -1,6 +1,6 @@
 import neo4j from "neo4j-driver";
 import { describe, expect, it, vi } from "vitest";
-import { cutText, type GraphResult, type Json } from "@mcp-graph-explorer/normalizer";
+import { cutText, type GraphResult, type Json } from "@graph-explorer/normalizer";
 import {
   adapterFor, applyLimits, explainQuery, guardReads, queryData, readSchema, runCypher, summarize, toDriverParams,
   type QueryRunner, type RunResult, type SchemaData,

@@ -1,5 +1,5 @@
 // Portable Cypher for the schema, for dialects without a better way. Start here for a new database.
-import { toJson } from "@mcp-graph-explorer/normalizer";
+import { toJson } from "@graph-explorer/normalizer";
 import neo4j from "neo4j-driver";
 import type { QueryRunner } from "../runner.ts";
 import type { LabelData, Marks, PropertyData, SchemaData } from "./types.ts";

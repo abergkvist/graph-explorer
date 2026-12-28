@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Kbd } from "@mcp-graph-explorer/ui-core";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Kbd } from "@graph-explorer/ui-core";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
 
 const keys = keyLabels(isMacPlatform());

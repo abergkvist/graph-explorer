@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, ListTree } from "lucide-react";
-import type { SchemaNames } from "@mcp-graph-explorer/normalizer";
-import { toast } from "@mcp-graph-explorer/ui-core/toast";
+import type { SchemaNames } from "@graph-explorer/normalizer";
+import { toast } from "@graph-explorer/ui-core/toast";
 import {
   Alert,
   AlertDescription,
@@ -21,7 +21,7 @@ import {
   TooltipTrigger,
   useDefaultLayout,
   type Theme,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { names as loadNames, saveQuery } from "../api.ts";
 import type { PickedNode } from "../chat.ts";

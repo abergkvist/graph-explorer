@@ -1,5 +1,5 @@
 {
-  "name": "@mcp-graph-explorer/view",
+  "name": "@graph-explorer/view",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@mcp-graph-explorer/normalizer": "workspace:*",
+    "@graph-explorer/normalizer": "workspace:*",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
@@ -20,7 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@mcp-graph-explorer/ui-core": "workspace:*",
+    "@graph-explorer/ui-core": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

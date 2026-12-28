@@ -1,4 +1,4 @@
-import type { GraphEdge, GraphNode } from "@mcp-graph-explorer/normalizer";
+import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
 import { Badge } from "./ui/badge.tsx";
 import { nodeName, type Captions } from "../model.ts";
 import { DetailsPanel } from "./details-panel.tsx";

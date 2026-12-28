@@ -1,4 +1,4 @@
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { ViewQuery } from "@graph-explorer/normalizer";
 import type { Config } from "./config.ts";
 import { stateFile, type Env } from "./state.ts";
 

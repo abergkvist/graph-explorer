@@ -19,7 +19,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import type { Connection, HistoryEntry } from "../../api.ts";
 import { clearHistory, history } from "../api.ts";
 import type { OpenTab } from "../App.tsx";

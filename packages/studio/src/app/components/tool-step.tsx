@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { CodeBlockView, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from "@mcp-graph-explorer/ui-core/ai";
+import { CodeBlockView, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from "@graph-explorer/ui-core/ai";
 import { outputError, stepOf, toolName, type ToolPart } from "../chat.ts";
 
 /** Tool output is cut to its first lines: a schema or a result can be long. */

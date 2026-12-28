@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { GraphNode, GraphResult } from "@mcp-graph-explorer/normalizer";
+import type { GraphNode, GraphResult } from "@graph-explorer/normalizer";
 import type { LayoutName } from "../layouts.ts";
 import type { Captions, Selection } from "../model.ts";
 import type { Theme } from "../palette.ts";

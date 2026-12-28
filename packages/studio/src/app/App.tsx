@@ -17,9 +17,9 @@ import {
   Spinner,
   TooltipProvider,
   useDefaultLayout,
-} from "@mcp-graph-explorer/ui-core";
-import { toast, Toaster } from "@mcp-graph-explorer/ui-core/toast";
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
+} from "@graph-explorer/ui-core";
+import { toast, Toaster } from "@graph-explorer/ui-core/toast";
+import type { ViewQuery } from "@graph-explorer/normalizer";
 import type { AiState, ChatContext, Connection } from "../api.ts";
 import { aiState, listConnections } from "./api.ts";
 import { contextFor, type PickedNode } from "./chat.ts";
@@ -72,7 +72,6 @@ export function App() {
   const [schemaKey, setSchemaKey] = useState(0);
   const [historyKey, setHistoryKey] = useState(0);
   const [savedKey, setSavedKey] = useState(0);
-  const [welcomeDismissed, setWelcomeDismissed] = useState(() => stored("studio.welcomeDismissed") === "true");
 
   // The ref is the state as of the last action, so actions in one event see each other.
   const [tabs, setTabs] = useState<TabsState>();
@@ -237,21 +236,13 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [apply]);
 
-  const dismissWelcome = () => {
-    store("studio.welcomeDismissed", "true");
-    setWelcomeDismissed(true);
-  };
-
   const saved = (connection: Connection, added: boolean) => {
     setForm(undefined);
     void reload();
     // The active tab moves to a connection just added.
     if (added && tabsRef.current) apply({ type: "setConnection", id: tabsRef.current.activeId, connectionId: connection.id });
     setSchemaKey((n) => n + 1);
-    if (added) {
-      dismissWelcome();
-      toast(`Added ${connection.name}`);
-    }
+    if (added) toast(`Added ${connection.name}`);
   };
   const deleted = (connection: Connection) => {
     setForm(undefined);
@@ -356,24 +347,6 @@ export function App() {
                       const memgraph = connection?.kind === "bolt" && connection.dialect === "memgraph";
                       askAssistant(tab.connectionId, PLAN_PROMPT + (memgraph ? MEMGRAPH_PLAN : ""), text === tab.draft ? { draft: text } : { selection: text });
                     }}
-                    banner={
-                      !welcomeDismissed && (
-                        <Alert className="m-3 mb-0 w-auto">
-                          <AlertTitle>This is an example graph of trains, stored with the studio.</AlertTitle>
-                          <AlertDescription>
-                            <p>Click a label to see its nodes, or add your own database.</p>
-                            <div className="mt-2 flex gap-2">
-                              <Button size="sm" onClick={() => setForm({})}>
-                                New connection
-                              </Button>
-                              <Button size="sm" variant="ghost" onClick={dismissWelcome}>
-                                Dismiss
-                              </Button>
-                            </div>
-                          </AlertDescription>
-                        </Alert>
-                      )
-                    }
                   />
                 </main>
               </ResizablePanel>

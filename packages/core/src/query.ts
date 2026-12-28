@@ -1,4 +1,4 @@
-import { cutText, mergeGraphs, normalize, type GraphResult, type ViewQuery } from "@mcp-graph-explorer/normalizer";
+import { cutText, mergeGraphs, normalize, type GraphResult, type ViewQuery } from "@graph-explorer/normalizer";
 import { LIMITS } from "./config.ts";
 import type { DialectAdapter } from "./dialects/index.ts";
 import { applyLimits } from "./limits.ts";

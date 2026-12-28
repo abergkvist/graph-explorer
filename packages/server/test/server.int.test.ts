@@ -5,7 +5,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import neo4j from "neo4j-driver";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Config } from "../src/config.ts";
-import { adapterFor, createRunner, readGeneric, showMarks, type QueryRunner } from "@mcp-graph-explorer/core";
+import { adapterFor, createRunner, readGeneric, showMarks, type QueryRunner } from "@graph-explorer/core";
 import { createSelectionStore } from "../src/selection.ts";
 import { createServer } from "../src/server.ts";
 import { createCaptionStore } from "../src/captions.ts";

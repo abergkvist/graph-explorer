@@ -5,7 +5,7 @@ import {
   readNames,
   runCypher,
   type SchemaData,
-} from "@mcp-graph-explorer/core";
+} from "@graph-explorer/core";
 import { APICallError, createAgentUIStream, createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import { z } from "zod";
 import type { Connections } from "./connections.ts";

@@ -1,4 +1,4 @@
-import { ONTOLOGY_INSTRUCTION, type DialectAdapter } from "@mcp-graph-explorer/core";
+import { ONTOLOGY_INSTRUCTION, type DialectAdapter } from "@graph-explorer/core";
 import type { ChatContext, ConnectionSettings } from "../../api.ts";
 
 // Facts the adapter already holds; the model gets them wrong most often.

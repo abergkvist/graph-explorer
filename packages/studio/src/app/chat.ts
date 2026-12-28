@@ -1,4 +1,4 @@
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { ViewQuery } from "@graph-explorer/normalizer";
 import type { ChatContext } from "../api.ts";
 
 /** What the active tab shows: its draft, the editor's selection and its last query error. */

@@ -29,14 +29,14 @@ interface Data {
   ai?: AiSettings;
 }
 
-export function openStore(dir: string, seed: ConnectionSettings[]): Store {
+export function openStore(dir: string): Store {
   const file = join(dir, "studio.json");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
   let data: Data;
   const firstStart = !existsSync(file);
   if (firstStart) {
-    data = { version: 1, connections: seed.map((s) => ({ ...s, id: randomUUID() })), history: [], saved: [] };
+    data = { version: 1, connections: [], history: [], saved: [] };
   } else {
     try {
       const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Data>;

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PenLine, Plus, X } from "lucide-react";
-import type { ViewQuery } from "@mcp-graph-explorer/normalizer";
-import { Button, Kbd, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, TooltipContent, TooltipTrigger, type Theme } from "@mcp-graph-explorer/ui-core";
+import type { ViewQuery } from "@graph-explorer/normalizer";
+import { Button, Kbd, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, TooltipContent, TooltipTrigger, type Theme } from "@graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { runQuery } from "../api.ts";
 import { isMacPlatform, keyLabels } from "../shortcuts.ts";
@@ -35,7 +35,6 @@ export function QueryTabs({
   onErrorChange,
   onExplain,
   onPlan,
-  banner,
 }: {
   state: TabsState;
   dispatch(action: TabAction): void;
@@ -60,8 +59,6 @@ export function QueryTabs({
   onExplain(tab: Tab, error: string): void;
   /** Only offered on connections whose dialect shows plans. */
   onPlan(tab: Tab, text: string): void;
-  /** Shown between the tab strip and the editor, e.g. the welcome. */
-  banner?: ReactNode;
 }) {
   // Results live only here: a reload starts without them.
   const [results, setResults] = useState<Map<string, ShownResult[]>>(() => new Map());
@@ -174,7 +171,6 @@ export function QueryTabs({
         </Tooltip>
       </div>
       <TabsContent value={active.id} className="flex min-h-0 flex-1 flex-col">
-        {banner}
         {/* Only the active tab is mounted, which keeps the number of graph canvases (WebGL contexts) low. */}
         <QueryTab
           key={active.id}

@@ -30,8 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
-} from "@mcp-graph-explorer/ui-core";
-import { toast } from "@mcp-graph-explorer/ui-core/toast";
+} from "@graph-explorer/ui-core";
+import { toast } from "@graph-explorer/ui-core/toast";
 import type { AiState, ModelInfo, ProviderId } from "../../api.ts";
 import { forgetKey, listModels, saveAi, aiState } from "../api.ts";
 

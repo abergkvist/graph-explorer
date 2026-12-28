@@ -1,11 +1,11 @@
 import { resolve } from "node:path";
-import { dialects, type ConnectionConfig } from "@mcp-graph-explorer/core";
+import { dialects, type ConnectionConfig } from "@graph-explorer/core";
 
 export interface Config extends ConnectionConfig {
   /** Path to a file describing what the graph means; see ontology.ts. */
   ontologyPath?: string;
-  /** Set when Relate is used instead of a database over Bolt. No store means the bundled example. */
-  relate?: { store?: string };
+  /** Set when Relate is used instead of a database over Bolt. */
+  relate?: { store: string };
 }
 
 function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T {

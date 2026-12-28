@@ -1,5 +1,5 @@
 {
-  "name": "@mcp-graph-explorer/ui-core",
+  "name": "@graph-explorer/ui-core",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -25,7 +25,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "~6.43.15",
     "@lezer/highlight": "^1.2.5",
-    "@mcp-graph-explorer/normalizer": "workspace:*",
+    "@graph-explorer/normalizer": "workspace:*",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

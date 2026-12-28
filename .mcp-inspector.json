@@ -3,7 +3,7 @@
     "graph-explorer-local": {
       "type": "stdio",
       "command": "node",
-      "args": ["packages/server/dist/index.js"],
+      "args": ["packages/server/dist/index.js", "mcp"],
       "env": {
         "GRAPH_URI": "bolt://127.0.0.1:7687",
         "GRAPH_USER": "neo4j",

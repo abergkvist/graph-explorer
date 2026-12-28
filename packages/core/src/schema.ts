@@ -1,4 +1,4 @@
-import { toJson, type Json, type SchemaNames } from "@mcp-graph-explorer/normalizer";
+import { toJson, type Json, type SchemaNames } from "@graph-explorer/normalizer";
 import type { DialectAdapter, LabelData, PropertyData } from "./dialects/index.ts";
 import type { QueryRunner } from "./runner.ts";
 

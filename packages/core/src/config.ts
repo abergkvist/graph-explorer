@@ -1,4 +1,4 @@
-import type { Dialect } from "@mcp-graph-explorer/normalizer";
+import type { Dialect } from "@graph-explorer/normalizer";
 
 export interface ConnectionConfig {
   uri: string;

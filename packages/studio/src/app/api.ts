@@ -1,5 +1,5 @@
-import type { SchemaData } from "@mcp-graph-explorer/core";
-import type { GraphResult, SchemaNames, ViewQuery } from "@mcp-graph-explorer/normalizer";
+import type { SchemaData } from "@graph-explorer/core";
+import type { GraphResult, SchemaNames, ViewQuery } from "@graph-explorer/normalizer";
 import type { AiSettings, AiState, ApiError, Connection, ConnectionSettings, ErrorCode, HistoryEntry, ModelInfo, SavedQuery } from "../api.ts";
 
 export class ApiCallError extends Error {

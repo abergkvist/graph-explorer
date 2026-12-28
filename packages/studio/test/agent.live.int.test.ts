@@ -22,7 +22,7 @@ const providers: { provider: ProviderId; on: boolean }[] = [
   { provider: "openai", on: live && !!process.env.OPENAI_API_KEY },
   { provider: "ollama", on: ollamaUp },
 ];
-const exampleStore = fileURLToPath(new URL("../../server/dist/example.rl", import.meta.url)); // made by pnpm build
+const trains = fileURLToPath(new URL("../../../data/trains.rl", import.meta.url));
 
 const token = "test-token";
 let dir: string;
@@ -34,8 +34,8 @@ let store: ReturnType<typeof openStore>;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "studio-live-"));
-  store = openStore(dir, [{ kind: "relate", name: "Example: trains", store: exampleStore }]);
-  connectionId = store.connections()[0]!.id;
+  store = openStore(dir);
+  connectionId = store.saveConnection({ kind: "relate", name: "Trains", store: trains }).id;
   const routes = studioRoutes(createConnections(store, secrets), store, { secrets, makeModel: createModelFactory(secrets) });
   server = createHttpServer({ token, html: () => "", routes });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

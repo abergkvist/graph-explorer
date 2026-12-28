@@ -16,7 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   useSidebar,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import {
   Bubble,
   BubbleContent,
@@ -35,7 +35,7 @@ import {
   PromptInput,
   Suggestions,
   Trace,
-} from "@mcp-graph-explorer/ui-core/ai";
+} from "@graph-explorer/ui-core/ai";
 import { OUTSIDE_SUMMARY, type AiState, type ChatContext, type Connection, type SuggestedQuery } from "../../api.ts";
 import type { OpenTab } from "../App.tsx";
 import { ApiCallError, CHAT_TOO_LONG, chatFetch, token } from "../api.ts";

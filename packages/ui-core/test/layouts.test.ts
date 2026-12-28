@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GraphEdge, GraphNode } from "@mcp-graph-explorer/normalizer";
+import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
 import { circularPositions, expansionPositions, geographicPositions, hasCoordinates } from "../src/layouts.ts";
 
 const node = (id: string, props: GraphNode["props"] = {}): GraphNode => ({ id, labels: [], props });

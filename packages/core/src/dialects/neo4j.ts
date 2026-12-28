@@ -1,4 +1,4 @@
-import { toJson } from "@mcp-graph-explorer/normalizer";
+import { toJson } from "@graph-explorer/normalizer";
 import type { QueryRunner } from "../runner.ts";
 import { applyMarks, missingNames, readGeneric, showMarks, withinBudget } from "./generic.ts";
 import type { DialectAdapter, PropertyData, SchemaData } from "./types.ts";

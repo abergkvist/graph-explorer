@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import neo4j from "neo4j-driver";
 import { describe, expect, it } from "vitest";
-import { normalize, toJson } from "@mcp-graph-explorer/normalizer";
+import { normalize, toJson } from "@graph-explorer/normalizer";
 import { adapterFor } from "../src/dialects/index.ts";
 import { createRelateRunner } from "../src/relate-runner.ts";
 import { createConverter, type RelateModule } from "../src/relate-values.ts";

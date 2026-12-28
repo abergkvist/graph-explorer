@@ -1,4 +1,4 @@
-import { cutText, type GraphResult } from "@mcp-graph-explorer/normalizer";
+import { cutText, type GraphResult } from "@graph-explorer/normalizer";
 import { LIMITS } from "./config.ts";
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);

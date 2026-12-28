@@ -49,7 +49,7 @@ function scriptedAgent() {
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "studio-int-"));
-  const store = openStore(dir, []);
+  const store = openStore(dir);
   // A rejecting keychain, so the real one is never touched.
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   connections = createConnections(store, secrets);

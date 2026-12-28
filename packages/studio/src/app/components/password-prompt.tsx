@@ -15,7 +15,7 @@ import {
   FieldLabel,
   Input,
   Spinner,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { ApiCallError, onPasswordRequired, setPassword } from "../api.ts";
 

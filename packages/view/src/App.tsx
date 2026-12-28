@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { GraphResult } from "@mcp-graph-explorer/normalizer";
+import type { GraphResult } from "@graph-explorer/normalizer";
 import { useHost, type Host } from "./host.ts";
-import { Button, Fallback, Message, QueryPanel, ResultView, type Selection, type Theme, type ResultViewState } from "@mcp-graph-explorer/ui-core";
+import { Button, Fallback, Message, QueryPanel, ResultView, type Selection, type Theme, type ResultViewState } from "@graph-explorer/ui-core";
 import { modelContext } from "./model.ts";
 
 /** Holds what is shown: Claude's result, or that of the user's latest run. */

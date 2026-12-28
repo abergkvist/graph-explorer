@@ -72,7 +72,7 @@ describe("secrets", () => {
     expect(await createSecrets(load).get("a")).toBeUndefined();
 
     // A password typed without Remember wins over a stored one, and the stored one is gone.
-    fake.store.set("mcp-graph-explorer/b", "stored");
+    fake.store.set("graph-explorer/b", "stored");
     const fresh = createSecrets(load);
     await fresh.set("b", "typed", false);
     expect(await fresh.get("b")).toBe("typed");

@@ -1,6 +1,6 @@
 import neo4j from "neo4j-driver";
 import type { Session } from "neo4j-driver";
-import type { ResultInput } from "@mcp-graph-explorer/normalizer";
+import type { ResultInput } from "@graph-explorer/normalizer";
 import { LIMITS, type ConnectionConfig } from "./config.ts";
 import { guardReads } from "./write-guard.ts";
 

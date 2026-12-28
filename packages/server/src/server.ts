@@ -6,7 +6,7 @@ import { z } from "zod";
 import {
   applyLimits, describeSelection, LIMITS, neighborhood, queryData, readNames, ONTOLOGY_INSTRUCTION, ONTOLOGY_SCHEMA_CLAUSE, ONTOLOGY_TOOL_DESCRIPTION, readOntologyAnswer, readSchema, runCypher, summarize,
   type DialectAdapter, type OntologyFile, type QueryRunner,
-} from "@mcp-graph-explorer/core";
+} from "@graph-explorer/core";
 import type { CaptionStore } from "./captions.ts";
 import type { SelectionStore } from "./selection.ts";
 import type { ViewQueryStore } from "./view-query.ts";

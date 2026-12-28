@@ -38,7 +38,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm smoke
-      - run: pnpm --filter mcp-graph-explorer pack --pack-destination "$RUNNER_TEMP/pack"
+      - run: pnpm --filter '@abergkvist/graph-explorer' pack --pack-destination "$RUNNER_TEMP/pack"
       - run: npm stage publish "$RUNNER_TEMP"/pack/*.tgz --access public
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
         env:

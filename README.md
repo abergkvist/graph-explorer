@@ -1,21 +1,21 @@
-# mcp-graph-explorer
+# Graph Explorer
 
-Ask questions about a graph in a chat and see the answer as an interactive graph. It runs on
-[Relate](https://github.com/relatedb/relate), a graph database embedded in this MCP server: no
-database to install, no Docker, no settings.
+Ask questions about your graph database in a chat and see the answer as an interactive graph. It works
+with Neo4j, Memgraph, ArcadeDB and other databases that speak Cypher over BOLT, and with
+[Relate](https://github.com/relatedb/relate) stores, which need no database server.
 
 The model writes Cypher, and the server runs it. The answer is shown as a graph, a table or a single
 value in an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) view.
 
-It also [works with other graph databases](#other-databases-over-bolt) over BOLT, and has a local
-[studio](#studio) for querying them without an MCP client.
+It also has a local [studio](#studio) for querying without an MCP client.
 
-![A question about an earlier, smaller example network answered as a graph, then explored with node properties, Cypher, a geographic layout and search](https://raw.githubusercontent.com/abergkvist/mcp-graph-explorer/main/docs/demo.gif)
+![A question about an earlier, smaller example network answered as a graph, then explored with node properties, Cypher, a geographic layout and search](https://raw.githubusercontent.com/abergkvist/graph-explorer/main/docs/demo.gif)
 
 ## Quick start
 
-Requirements: Node 22 or later and an MCP client. There is nothing to install: the client downloads
-and starts the server with `npx`.
+Requirements: Node 22 or later, an MCP client and a graph database. If you have no database, start one
+[with example data](#try-them-with-example-data). There is nothing to
+install for the server itself: the client downloads and starts it with `npx`.
 
 **Claude Desktop:** open Settings → Developer → Edit Config (`claude_desktop_config.json`) and add
 the server. If you already have `mcpServers`, add only `graph-explorer` to it.
@@ -25,36 +25,23 @@ the server. If you already have `mcpServers`, add only `graph-explorer` to it.
   "mcpServers": {
     "graph-explorer": {
       "command": "npx",
-      "args": ["-y", "mcp-graph-explorer"]
+      "args": ["-y", "@abergkvist/graph-explorer", "mcp"],
+      "env": {
+        "GRAPH_URI": "bolt://localhost:7687",
+        "GRAPH_USER": "neo4j",
+        "GRAPH_PASSWORD": "your-password",
+        "GRAPH_DIALECT": "neo4j"
+      }
     }
   }
 }
 ```
 
-**Codex desktop:** add to `~/.codex/config.toml`:
+See also [Codex desktop](#codex-desktop), [GitHub Copilot in VS Code](#github-copilot-in-vs-code),
+[all settings](#settings) and [Relate stores](#your-own-relate-database). Without a database configured, the
+server stops with an error. Read [Before you connect your database](#before-you-connect-your-database) first.
 
-```toml
-[mcp_servers.graph_explorer]
-command = "npx"
-args = ["-y", "mcp-graph-explorer"]
-```
-
-**GitHub Copilot in VS Code:** add to `~/.copilot/mcp-config.json`:
-
-```json
-{
-  "mcpServers": {
-    "graph-explorer": {
-      "type": "local",
-      "command": "npx",
-      "args": ["-y", "mcp-graph-explorer"],
-      "tools": ["get_schema", "query_cypher", "show_result", "get_selection", "get_view_query"]
-    }
-  }
-}
-```
-
-Restart the client and ask for example "Which operators call at Göteborg Centralstation?".
+Restart the client and ask about your data.
 
 With Relate, the view is tested in Claude Desktop. The server runs locally (stdio); other
 [clients with MCP Apps support](https://modelcontextprotocol.io/extensions/client-matrix) that can
@@ -62,43 +49,6 @@ run a local server should work. If a client cannot find `npx` (common with nvm),
 path as `command` (`which npx`).
 
 Query results are [sent to the language model](#what-is-sent-to-the-model).
-
-## The default database
-
-With no settings, the server opens an example graph that comes with the package: the train traffic in
-Sweden on **Tuesday 8 December 2026**, joined to the track network ([data sources](#data)). It has
-19 operators, 2,949 trips with 28,734 stop times, 1,183 sections of track, with 1,329 stops: 619 from the timetables and 710 that only the track network
-knows.
-
-```
-(:Agency)-[:HAS_ROUTE]->(:Route)-[:HAS_TRIP]->(:Trip)-[:HAS_STOP_TIME]->(:StopTime)-[:AT]->(:Stop)
-(:StopTime)-[:NEXT_STOP]->(:StopTime)
-(:Stop)-[:SECTION {km}]->(:Stop)
-```
-
-Try for example:
-
-- Which operators call at Göteborg Centralstation, and how many trips does each have?
-- Show the track within six sections of Falun (signature FLN).
-- What is the way by track from Falun to Avesta Krylbo (AVKY), and how many kilometres is it?
-- Which trains leave Falun after 08:00, and where do they go?
-
-`Stop.signature` is the Swedish station signature. Times are text such as `08:28:00`, and may pass
-`24:00:00`; `departure_minutes` and `arrival_minutes` count from midnight. A trip has no departure at
-its last stop. `pickup_type` 1 means that one cannot board there, `drop_off_type` 1 that one cannot
-get off. `Trip.number` is the train number; 84 trips whose number is shared by a whole line have none.
-The shortest path counts sections, not kilometres.
-
-**Known gaps.** The timetables and the track network come from different sources and do not match
-fully:
-
-- 710 stops are places on the track that match no stop in the timetables. They have a signature and a name
-  but no `stop_id`: `MATCH (s:Stop) WHERE s.stop_id IS NULL RETURN s`
-- 217 stops from the timetables have no track (147 of them have trains that day), such as many small
-  halts and the Danish stations: `MATCH (s:Stop) WHERE NOT (s)-[:SECTION]-() RETURN s`
-- Stockholm's local traffic (SL) is not included.
-- Double-clicking a busy station adds 50 of its neighbors, which are mostly stop times. Ask for the
-  track around it instead.
 
 ## Your own Relate database
 
@@ -109,7 +59,7 @@ Set `GRAPH_STORE` to the **absolute path** of your Relate store:
   "mcpServers": {
     "graph-explorer": {
       "command": "npx",
-      "args": ["-y", "mcp-graph-explorer"],
+      "args": ["-y", "@abergkvist/graph-explorer", "mcp"],
       "env": {
         "GRAPH_STORE": "/absolute/path/to/my-graph.rl"
       }
@@ -125,11 +75,7 @@ store, point `GRAPH_STORE` to a copy.
 
 ## Relate mode
 
-The server uses Relate as a **single file, opened read-only**. The example,
-[data/trains.rl](https://github.com/abergkvist/mcp-graph-explorer/blob/main/data/trains.rl), is one
-artifact that can be reviewed, committed and shipped in the package, and reading does not change it.
-In memory would load the data at every start and leave nothing to review. A directory store holds
-several files, and nothing here needs to write.
+Relate is used as a **single file, opened read-only**; reading does not change it.
 
 Relate runs on macOS and Linux (x64 and arm64) and Windows (x64). **Linux x64 needs glibc 2.39 or
 later**, so for example Ubuntu 22.04 and Debian 12 are too old. Tested on macOS arm64 and, for the
@@ -171,16 +117,17 @@ without passing it on (seen in Claude Desktop,
 [ext-apps#852](https://github.com/modelcontextprotocol/ext-apps/issues/852)). If so, say "the
 selected node" or "my query".
 
-## Other databases over BOLT
+## Databases over BOLT
 
-The server also works with databases that speak Cypher over
+The server works with databases that speak Cypher over
 [BOLT](https://neo4j.com/docs/bolt/current/bolt/). It is tested with [Neo4j](https://neo4j.com/),
-[Memgraph](https://memgraph.com/) and [ArcadeDB](https://arcadedb.com/); others may work. Setting
-`GRAPH_URI`, `GRAPH_USER`, `GRAPH_PASSWORD`, `GRAPH_DATABASE` or `GRAPH_DIALECT` connects over BOLT
-instead of using Relate.
+[Memgraph](https://memgraph.com/) and [ArcadeDB](https://arcadedb.com/); others may work.
+Set `GRAPH_URI` to connect.
 
-**Upgrading from 0.1:** if you relied on the default address `bolt://localhost:7687` and set none of
-these, set `GRAPH_URI`. Otherwise you now get the example graph.
+**Upgrading from `mcp-graph-explorer`:** the package is now `@abergkvist/graph-explorer`, and the MCP
+server needs the argument `mcp`. The old name still starts the MCP server, but gets no new features.
+It no longer opens an example graph or `bolt://localhost:7687` by itself: set `GRAPH_URI` or
+`GRAPH_STORE`.
 
 ### Telling the model what the graph means
 
@@ -218,29 +165,10 @@ A worked example, including a generator that produces such a brief from a publis
   there the check before sending is what stops them. Use it only with data you can restore.
 - Query results are [sent to the language model](#what-is-sent-to-the-model).
 
-### Claude Desktop
+### Clients
 
-In `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "graph-explorer": {
-      "command": "npx",
-      "args": ["-y", "mcp-graph-explorer"],
-      "env": {
-        "GRAPH_URI": "bolt://localhost:7687",
-        "GRAPH_USER": "neo4j",
-        "GRAPH_PASSWORD": "your-password",
-        "GRAPH_DIALECT": "neo4j"
-      }
-    }
-  }
-}
-```
-
-Restart Claude Desktop and ask about your data. Over BOLT, the server is tested with Claude Desktop,
-Codex desktop and GitHub Copilot in VS Code.
+Over BOLT, the server is tested with [Claude Desktop](#quick-start), Codex desktop and GitHub Copilot in
+VS Code.
 
 ### Codex desktop
 
@@ -249,7 +177,7 @@ Add the server to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.graph_explorer]
 command = "npx"
-args = ["-y", "mcp-graph-explorer"]
+args = ["-y", "@abergkvist/graph-explorer", "mcp"]
 
 [mcp_servers.graph_explorer.env]
 GRAPH_URI = "bolt://localhost:7687"
@@ -266,7 +194,7 @@ Pass the variables as arguments instead:
 ```toml
 [mcp_servers.graph_explorer]
 command = "/usr/bin/env"
-args = ["GRAPH_URI=bolt://localhost:7687", "GRAPH_USER=neo4j", "GRAPH_PASSWORD=your-password", "GRAPH_DIALECT=neo4j", "npx", "-y", "mcp-graph-explorer"]
+args = ["GRAPH_URI=bolt://localhost:7687", "GRAPH_USER=neo4j", "GRAPH_PASSWORD=your-password", "GRAPH_DIALECT=neo4j", "npx", "-y", "@abergkvist/graph-explorer", "mcp"]
 ```
 
 The password is then visible in the process list.
@@ -281,7 +209,7 @@ Add the server to `~/.copilot/mcp-config.json`:
     "graph-explorer": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "mcp-graph-explorer"],
+      "args": ["-y", "@abergkvist/graph-explorer", "mcp"],
       "env": {
         "GRAPH_URI": "bolt://localhost:7687",
         "GRAPH_USER": "neo4j",
@@ -301,15 +229,15 @@ node and the [model context](#what-the-model-knows-about-the-view) are not verif
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GRAPH_URI` | none | Required Bolt address |
+| `GRAPH_URI` | none | Bolt address |
 | `GRAPH_USER`, `GRAPH_PASSWORD` | empty | Login |
 | `GRAPH_DATABASE` | server default | Database name |
 | `GRAPH_DIALECT` | `neo4j` | `neo4j`, `memgraph`, `arcadedb` or `relatedb` |
 | `GRAPH_ACCESS_MODE` | `read` | `read` or `write`, see [Security](#security). Relate is `read` only |
-| `GRAPH_STORE` | none | Optional explicit path to an embedded Relate store. Not with Bolt settings |
+| `GRAPH_STORE` | none | Path to an embedded Relate store. Not with Bolt settings |
 | `GRAPH_STATE_DIR` | platform data directory | Where the selected node id and your last-run query, with its parameters, are kept |
 
-An explicit Bolt connection (`GRAPH_URI`) or embedded Relate store (`GRAPH_STORE`) is required. The server does not choose a default database.
+Either `GRAPH_URI` or `GRAPH_STORE` is required. The server does not choose a default database.
 
 The dialect says how nodes are identified and how the schema is read. If you use ArcadeDB with
 `neo4j`, switch to `arcadedb`.
@@ -319,8 +247,7 @@ reads counts, types and connections in one call. Without it the server uses plai
 
 ### Try them with example data
 
-Needs Docker. The data is a smaller railway network, not the default database: 82 operational points
-and 84 sections of line in Dalarna and Gävle.
+Needs Docker. The data is a small railway network: 82 operational points and 84 sections of line in Dalarna and Gävle.
 
 ```
 (:Station | :Junction)-[:CONNECTS]->(:TrackSection)-[:CONNECTS]->(:Station | :Junction)
@@ -328,12 +255,12 @@ and 84 sections of line in Dalarna and Gävle.
 
 ```bash
 mkdir graph-explorer-demo && cd graph-explorer-demo
-curl -fsSLO https://raw.githubusercontent.com/abergkvist/mcp-graph-explorer/main/docker/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/abergkvist/mcp-graph-explorer/main/docker/seed.cypher
+curl -fsSLO https://raw.githubusercontent.com/abergkvist/graph-explorer/main/docker/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/abergkvist/graph-explorer/main/docker/seed.cypher
 docker compose up -d neo4j-seed
 ```
 
-Use the Neo4j configuration above with `"GRAPH_PASSWORD": "graphexplorer"`. Stop the database with
+Use the [configuration above](#quick-start) with `"GRAPH_PASSWORD": "graphexplorer"`. Stop the database with
 `docker compose down`.
 
 `docker compose up -d` also starts the other two databases with the same data:
@@ -350,13 +277,13 @@ named connections, query tabs, history, saved queries, results side by side and 
 It uses the same view, limits and read-only check as the MCP server.
 
 ```bash
-npx mcp-graph-explorer studio [--port 7400] [--no-open]
+npx @abergkvist/graph-explorer [--port 7400] [--no-open]
 ```
 
-It listens on `http://127.0.0.1:7400/` and opens the browser (not with `--no-open`). The first start
-adds the example graph as the connection "Example: trains". Connections, history and saved queries
-are kept in `studio.json`, in `~/Library/Application Support/mcp-graph-explorer/` on macOS,
-`%APPDATA%\mcp-graph-explorer\` on Windows and `$XDG_CONFIG_HOME/mcp-graph-explorer/` (default
+It listens on `http://127.0.0.1:7400/` and opens the browser (not with `--no-open`). It starts without
+connections: add your database first. Connections, history and saved queries
+are kept in `studio.json`, in `~/Library/Application Support/graph-explorer/` on macOS,
+`%APPDATA%\graph-explorer\` on Windows and `$XDG_CONFIG_HOME/graph-explorer/` (default
 `~/.config/`) on Linux. Set `GRAPH_EXPLORER_STUDIO_DIR` to use another directory. Passwords are not
 in that file, see [Security](#studio-1).
 
@@ -549,8 +476,8 @@ how many were loaded; above 1,000 rows the total is a lower bound.
 Building from source needs pnpm:
 
 ```bash
-git clone https://github.com/abergkvist/mcp-graph-explorer.git
-cd mcp-graph-explorer
+git clone https://github.com/abergkvist/graph-explorer.git
+cd graph-explorer
 pnpm install
 pnpm build
 ```
@@ -559,25 +486,25 @@ The packages:
 
 - `normalizer`: turns database results into one graph or table shape, with no MCP dependencies; used by `server`, `core`, `ui-core` and `view`.
 - `core`: dialects, runner, limits, schema, summary and the write guard, with no MCP code; private and not published; used by `server`.
-- `server`: the published `mcp-graph-explorer` package, the MCP tools and the Bolt and Relate runners; bundles `normalizer`, `core` and the built `view` (which contains `ui-core`).
+- `server`: the published `@abergkvist/graph-explorer` package, the MCP tools and the Bolt and Relate runners; bundles `normalizer`, `core` and the built `view` (which contains `ui-core`).
 - `ui-core`: the graph and table components, source only; private and not published, like `core`; used by `view`.
 - `view`: the MCP Apps shell around `ui-core` (React, shadcn/ui, Sigma, CodeMirror), built into one HTML file for `server`.
-- `studio`: the studio's local HTTP server on top of `core`, and its app around `ui-core`, built into one HTML file; private, bundled into `server`, which starts it with `studio`.
+- `studio`: the studio's local HTTP server on top of `core`, and its app around `ui-core`, built into one HTML file; private, bundled into `server`, which opens it by default.
 
 To work on `ui-core` without a host or a database, start the fixtures page with
-`pnpm --filter @mcp-graph-explorer/ui-core dev` and open `/?fixture=graph`
+`pnpm --filter @graph-explorer/ui-core dev` and open `/?fixture=graph`
 (also `table`, `value`, `empty`, `cut`; add `&theme=dark`).
 
-To work on the studio, `pnpm --filter @mcp-graph-explorer/studio dev` rebuilds the app on every
+To work on the studio, `pnpm --filter @graph-explorer/studio dev` rebuilds the app on every
 change. Start the built server with `node packages/server/dist/index.js studio`. It serves its own
-copy of the app, so after a change run `pnpm --filter mcp-graph-explorer build` and reload the
+copy of the app, so after a change run `pnpm --filter @abergkvist/graph-explorer build` and reload the
 page; restart the server only after changing the studio's server code.
 
 To run your build, use these in the [configuration](#quick-start), with absolute paths:
 
 ```json
 "command": "/absolute/path/to/node",
-"args": ["/absolute/path/to/mcp-graph-explorer/packages/server/dist/index.js"]
+"args": ["/absolute/path/to/graph-explorer/packages/server/dist/index.js", "mcp"]
 ```
 
 ```bash
@@ -586,7 +513,7 @@ pnpm smoke              # packs, installs and starts the package
 node packages/server/scripts/make-store.mjs   # rebuilds data/trains.rl from data/source/
 node packages/server/scripts/fetch-source.mjs <GTFS directory>   # refreshes data/source/
 pnpm test:integration   # needs the databases from docker compose
-pnpm --filter @mcp-graph-explorer/view dev   # the view with example data
+pnpm --filter @graph-explorer/view dev   # the view with example data
 ```
 
 ### Adding a dialect
@@ -609,12 +536,13 @@ Cypher in plain text. To add or adapt one:
 3. Approve the staged version with 2FA, on npmjs.com or with `npm stage approve`.
 4. When it is live on npm, start the `publish-registry.yml` workflow.
 
-Design notes are in [docs/](https://github.com/abergkvist/mcp-graph-explorer/tree/main/docs) (the first version's design and plan are in Swedish).
+Design notes are in [docs/](https://github.com/abergkvist/graph-explorer/tree/main/docs) (the first version's design and plan are in Swedish).
 
 ## Data
 
-The default database is built from the files in
-[data/source/](https://github.com/abergkvist/mcp-graph-explorer/tree/main/data/source):
+`data/trains.rl` is test data and is not in the npm package. It holds the train traffic in Sweden on
+8 December 2026, joined to the track network, and is built from the files in
+[data/source/](https://github.com/abergkvist/graph-explorer/tree/main/data/source):
 
 - **Timetables:** GTFS Sverige 2 from [Trafiklab](https://www.trafiklab.se/api/gtfs-datasets/gtfs-sverige-2/),
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), cut to the trains of one day.
@@ -635,7 +563,7 @@ not be used for travel or operations.
 
 ## License
 
-[Apache-2.0](https://github.com/abergkvist/mcp-graph-explorer/blob/main/LICENSE) for the code. The
+[Apache-2.0](https://github.com/abergkvist/graph-explorer/blob/main/LICENSE) for the code. The
 data is not covered by it: the publisher's terms apply to the RINF data (in `docker/seed.cypher`,
-`data/source/rinf_sections.csv`, `data/trains.rl` and the npm package's `dist/example.rl`), and the
+`data/source/rinf_sections.csv` and `data/trains.rl`), and the
 Trafiklab data is CC0 1.0.

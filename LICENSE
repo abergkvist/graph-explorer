@@ -205,6 +205,5 @@
 
 The example data is not covered by the Apache License above. Data from the Register of
 Infrastructure (RINF) of the European Union Agency for Railways, in docker/seed.cypher,
-data/source/rinf_sections.csv, data/trains.rl and dist/example.rl in the npm package, is subject to
-the publisher's terms. The timetable data and station signatures from Trafiklab, in data/source/,
-data/trains.rl and dist/example.rl, are CC0 1.0.
+data/source/rinf_sections.csv and data/trains.rl, is subject to the publisher's terms. The timetable data and station signatures from Trafiklab, in data/source/ and
+data/trains.rl, are CC0 1.0.

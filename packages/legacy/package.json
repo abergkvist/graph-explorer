@@ -1,0 +1,26 @@
+{
+  "name": "mcp-graph-explorer",
+  "version": "0.3.0",
+  "description": "Moved to @abergkvist/graph-explorer",
+  "license": "Apache-2.0",
+  "author": "Anders Bergkvist",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abergkvist/graph-explorer.git",
+    "directory": "packages/legacy"
+  },
+  "homepage": "https://github.com/abergkvist/graph-explorer#readme",
+  "type": "module",
+  "bin": {
+    "mcp-graph-explorer": "index.js"
+  },
+  "files": [
+    "index.js"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@abergkvist/graph-explorer": "workspace:^"
+  }
+}

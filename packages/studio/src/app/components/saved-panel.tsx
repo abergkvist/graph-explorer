@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Input, ScrollArea, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from "@mcp-graph-explorer/ui-core";
-import { toast } from "@mcp-graph-explorer/ui-core/toast";
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Input, ScrollArea, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from "@graph-explorer/ui-core";
+import { toast } from "@graph-explorer/ui-core/toast";
 import type { Connection, SavedQuery } from "../../api.ts";
 import { deleteSavedQuery, savedQueries, saveQuery } from "../api.ts";
 import type { OpenTab } from "../App.tsx";

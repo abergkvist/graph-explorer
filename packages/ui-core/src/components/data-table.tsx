@@ -1,4 +1,4 @@
-import type { Json, Table } from "@mcp-graph-explorer/normalizer";
+import type { Json, Table } from "@graph-explorer/normalizer";
 
 export const cellText = (value: Json): string =>
   value === null ? "–" : typeof value === "object" ? JSON.stringify(value) : String(value);

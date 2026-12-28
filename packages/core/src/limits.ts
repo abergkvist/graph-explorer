@@ -1,4 +1,4 @@
-import type { Cut, GraphResult, Json, Truncation } from "@mcp-graph-explorer/normalizer";
+import type { Cut, GraphResult, Json, Truncation } from "@graph-explorer/normalizer";
 import { LIMITS } from "./config.ts";
 
 const MAX_STRING = 500;

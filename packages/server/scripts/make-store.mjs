@@ -1,4 +1,4 @@
-// Builds data/trains.rl, the example store in the package, from data/source/:
+// Builds data/trains.rl, the test data, from data/source/:
 //   node packages/server/scripts/make-store.mjs
 // No network. See fetch-source.mjs for where the input comes from.
 import { chmodSync, readFileSync, rmSync, statSync } from "node:fs";

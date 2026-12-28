@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { RotateCw } from "lucide-react";
-import type { LabelData, SchemaData } from "@mcp-graph-explorer/core";
+import type { LabelData, SchemaData } from "@graph-explorer/core";
 import {
   Alert,
   AlertDescription,
@@ -18,7 +18,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@mcp-graph-explorer/ui-core";
+} from "@graph-explorer/ui-core";
 import type { Connection } from "../../api.ts";
 import { schema } from "../api.ts";
 import type { OpenTab } from "../App.tsx";

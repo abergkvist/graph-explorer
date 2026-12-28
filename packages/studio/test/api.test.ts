@@ -3,7 +3,7 @@ import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardReads, type QueryRunner, type RunResult } from "@mcp-graph-explorer/core";
+import { guardReads, type QueryRunner, type RunResult } from "@graph-explorer/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionSettings } from "../src/api.ts";
 import { createConnections } from "../src/server/connections.ts";
@@ -33,7 +33,7 @@ afterEach(async () => {
 });
 
 async function start(env: NodeJS.ProcessEnv = {}): Promise<number> {
-  const store = openStore(dir, []);
+  const store = openStore(dir);
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   const connections = createConnections(store, secrets, (settings, password) => {
     const record = { settings, password, calls: [] as { cypher: string; write?: boolean }[], closed: false };
@@ -289,7 +289,7 @@ describe("connections", () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     const slow = { ...secrets, set: async (...args: Parameters<typeof secrets.set>) => (await held, secrets.set(...args)) };
     const passwords: string[] = [];
-    const store = openStore(dir, []);
+    const store = openStore(dir);
     const connections = createConnections(store, slow, (_settings, password) => {
       passwords.push(password);
       return { accessMode: "read", run: async () => ({ keys: [], rows: [], truncated: false }), runShow: async () => ({ keys: [], rows: [], truncated: false }), close: async () => {} };

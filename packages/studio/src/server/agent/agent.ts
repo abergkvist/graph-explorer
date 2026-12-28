@@ -1,4 +1,4 @@
-import { guardOutside, type DialectAdapter, type QueryRunner } from "@mcp-graph-explorer/core";
+import { guardOutside, type DialectAdapter, type QueryRunner } from "@graph-explorer/core";
 import { type Agent, type LanguageModel, type ModelMessage, pruneMessages, type StopCondition, ToolLoopAgent, type ToolSet } from "ai";
 import type { ChatContext, ConnectionSettings } from "../../api.ts";
 import { contextText, instructions } from "./instructions.ts";

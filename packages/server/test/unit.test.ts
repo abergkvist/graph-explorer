@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseCommand } from "../src/cli.ts";
 import { loadConfig } from "../src/config.ts";
 import { createSelectionStore } from "../src/selection.ts";
 import { createCaptionStore } from "../src/captions.ts";
@@ -28,6 +29,23 @@ describe("loadConfig", () => {
   it("refuses settings that do not go together", () => {
     expect(() => loadConfig({ GRAPH_STORE: "a.rl", GRAPH_URI: "bolt://x" })).toThrow(/GRAPH_STORE.*GRAPH_URI/);
     expect(() => loadConfig({ GRAPH_STORE: "a.rl", GRAPH_ACCESS_MODE: "write" })).toThrow(/Write mode.*Relate/);
+  });
+});
+
+describe("parseCommand", () => {
+  it("opens the studio by default and the MCP server on request", () => {
+    expect(parseCommand([], true)).toEqual({ run: "studio", argv: [] });
+    expect(parseCommand(["--port", "7500"], true)).toEqual({ run: "studio", argv: ["--port", "7500"] });
+    expect(parseCommand(["studio", "--no-open"], false)).toEqual({ run: "studio", argv: ["--no-open"] });
+    expect(parseCommand(["mcp"], false)).toEqual({ run: "mcp" });
+  });
+  it("tells an MCP client that forgot the argument what to add", () => {
+    expect(parseCommand([], false)).toMatchObject({ run: "usage", exitCode: 1, message: expect.stringMatching(/add the argument "mcp"/) });
+  });
+  it("shows usage for --help and for anything unknown", () => {
+    expect(parseCommand(["--help"], true)).toMatchObject({ run: "usage", exitCode: 0 });
+    expect(parseCommand(["mpc"], true)).toMatchObject({ run: "usage", exitCode: 1 });
+    expect(parseCommand(["mcp", "extra"], true)).toMatchObject({ run: "usage", exitCode: 1 });
   });
 });
 
