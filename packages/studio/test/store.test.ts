@@ -90,10 +90,10 @@ describe("studioDir", () => {
     const home = "/home/u";
     const cases: [NodeJS.ProcessEnv, NodeJS.Platform, string][] = [
       [{ GRAPH_EXPLORER_STUDIO_DIR: "/x" }, "linux", "/x"],
-      [{}, "darwin", "/home/u/Library/Application Support/mcp-graph-explorer"],
-      [{ APPDATA: "C:\\Users\\u\\AppData\\Roaming" }, "win32", win32.join("C:\\Users\\u\\AppData\\Roaming", "mcp-graph-explorer")],
-      [{ XDG_CONFIG_HOME: "/xdg" }, "linux", "/xdg/mcp-graph-explorer"],
-      [{}, "linux", "/home/u/.config/mcp-graph-explorer"],
+      [{}, "darwin", "/home/u/Library/Application Support/graph-explorer"],
+      [{ APPDATA: "C:\\Users\\u\\AppData\\Roaming" }, "win32", win32.join("C:\\Users\\u\\AppData\\Roaming", "graph-explorer")],
+      [{ XDG_CONFIG_HOME: "/xdg" }, "linux", "/xdg/graph-explorer"],
+      [{}, "linux", "/home/u/.config/graph-explorer"],
     ];
     for (const [env, platform, expected] of cases) expect(studioDir(env, platform, home)).toBe(expected);
   });

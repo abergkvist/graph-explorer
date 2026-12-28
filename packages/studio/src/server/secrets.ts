@@ -1,4 +1,4 @@
-const SERVICE = "mcp-graph-explorer";
+const SERVICE = "graph-explorer";
 
 // The part of @napi-rs/keyring that is used, so a test can pass a fake.
 export interface KeyringModule {

@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 
-const APP = "mcp-graph-explorer";
+const APP = "graph-explorer";
 
 /** Where studio.json lives. The override exists for tests and for portable setups. */
 export function studioDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, home: string = homedir()): string {

@@ -20,7 +20,7 @@ try {
   const installed = join(project, "node_modules", pkg.name);
 
   await client.connect(new StdioClientTransport({
-    command: join(project, "node_modules/.bin/mcp-graph-explorer"),
+    command: join(project, "node_modules/.bin/graph-explorer"),
     args: ["mcp"],
     env: {
       PATH: process.env.PATH,
@@ -44,7 +44,7 @@ try {
 
   // The studio: a page with a token, and an API that wants it.
   assert.ok(existsSync(join(installed, "dist/studio-licenses.md")));
-  const studio = spawn(join(project, "node_modules/.bin/mcp-graph-explorer"), ["studio", "--port", "0", "--no-open"], {
+  const studio = spawn(join(project, "node_modules/.bin/graph-explorer"), ["studio", "--port", "0", "--no-open"], {
     env: { PATH: process.env.PATH, GRAPH_EXPLORER_STUDIO_DIR: join(temp, "studio") },
     stdio: ["ignore", "pipe", "inherit"],
   });

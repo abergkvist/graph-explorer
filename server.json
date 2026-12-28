@@ -1,19 +1,20 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.abergkvist/mcp-graph-explorer",
+  "name": "io.github.abergkvist/graph-explorer",
   "title": "Graph Explorer",
-  "description": "Query a graph with Cypher over Bolt or in embedded Relate, and see it as an interactive graph",
+  "description": "Cypher studio and MCP server for Neo4j, Memgraph, ArcadeDB and Relate",
   "repository": {
-    "url": "https://github.com/abergkvist/mcp-graph-explorer",
+    "url": "https://github.com/abergkvist/graph-explorer",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "mcp-graph-explorer",
-      "version": "0.2.0",
+      "identifier": "@abergkvist/graph-explorer",
+      "version": "0.3.0",
       "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }],
       "environmentVariables": [
         { "name": "GRAPH_URI", "description": "Bolt address; required for Bolt unless GRAPH_STORE is set" },
         { "name": "GRAPH_USER", "description": "Login user, empty for no login" },

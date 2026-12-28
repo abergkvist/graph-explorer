@@ -1,17 +1,17 @@
 {
-  "name": "mcp-graph-explorer",
-  "version": "0.2.0",
-  "description": "Query a graph with Cypher over Bolt or in embedded Relate, and see it as an interactive graph",
+  "name": "@abergkvist/graph-explorer",
+  "version": "0.3.0",
+  "description": "Cypher studio and MCP server for Neo4j, Memgraph, ArcadeDB and Relate",
   "license": "Apache-2.0",
   "author": "Anders Bergkvist",
-  "mcpName": "io.github.abergkvist/mcp-graph-explorer",
+  "mcpName": "io.github.abergkvist/graph-explorer",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/abergkvist/mcp-graph-explorer.git",
+    "url": "git+https://github.com/abergkvist/graph-explorer.git",
     "directory": "packages/server"
   },
-  "homepage": "https://github.com/abergkvist/mcp-graph-explorer#readme",
-  "bugs": "https://github.com/abergkvist/mcp-graph-explorer/issues",
+  "homepage": "https://github.com/abergkvist/graph-explorer#readme",
+  "bugs": "https://github.com/abergkvist/graph-explorer/issues",
   "keywords": [
     "mcp",
     "mcp-server",
@@ -26,7 +26,7 @@
   ],
   "type": "module",
   "bin": {
-    "mcp-graph-explorer": "dist/index.js"
+    "graph-explorer": "dist/index.js"
   },
   "files": [
     "dist"

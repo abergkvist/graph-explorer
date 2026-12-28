@@ -14,7 +14,7 @@ function dataDir(env: Env): string {
     process.platform === "darwin" ? join(homedir(), "Library", "Application Support")
     : process.platform === "win32" ? env.LOCALAPPDATA || join(homedir(), "AppData", "Local")
     : env.XDG_STATE_HOME || join(homedir(), ".local", "state");
-  return join(base, "mcp-graph-explorer");
+  return join(base, "graph-explorer");
 }
 
 /** One JSON file per database connection. Writing null removes it; a missing or unreadable file reads as undefined. */
