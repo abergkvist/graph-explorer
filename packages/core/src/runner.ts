@@ -65,7 +65,7 @@ async function execute(session: Session, cypher: string, params: Record<string, 
     const out: RunResult = { keys, rows, truncated };
     if (planning) {
       const summary = await result.summary();
-      out.plan = summary.profile || summary.plan // profile is false for EXPLAIN;
+      out.plan = summary.profile || summary.plan; // profile is false for EXPLAIN
     }
     if (write) {
       const summary = await result.summary();

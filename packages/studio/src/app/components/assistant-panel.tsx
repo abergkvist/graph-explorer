@@ -39,7 +39,7 @@ import {
 import { OUTSIDE_SUMMARY, type AiState, type ChatContext, type Connection, type SuggestedQuery } from "../../api.ts";
 import type { OpenTab } from "../App.tsx";
 import { ApiCallError, CHAT_TOO_LONG, chatFetch, token } from "../api.ts";
-import { chips, fallbackQuery, outputError, toolName, withoutChip, type ChipKey, type ToolPart } from "../chat.ts";
+import { chips, fallbackQuery, outputError, shortSummary, toolName, withoutChip, type ChipKey, type ToolPart } from "../chat.ts";
 import { isWrite } from "./connection-bar.tsx";
 import { ToolStep } from "./tool-step.tsx";
 
@@ -104,8 +104,7 @@ function SuggestedQueryBlock({ suggestion, title, connection, replaceable, openT
           </span>
         </p>
       ) : suggestion.summary && (
-        // The summary has one fact per line.
-        <p className="text-xs whitespace-pre-line text-muted-foreground">{summary}</p>
+        <p className="text-xs whitespace-pre-line text-muted-foreground">{shortSummary(summary)}</p>
       )}
       {query.params && Object.keys(query.params).length > 0 && (
         <p className="text-xs text-muted-foreground">Uses parameters, which tabs do not keep yet. Put the values in the query before you run it.</p>

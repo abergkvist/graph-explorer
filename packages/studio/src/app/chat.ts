@@ -93,3 +93,12 @@ export function fallbackQuery(parts: ToolPart[]): ViewQuery | undefined {
   if (typeof input?.query !== "string") return undefined;
   return { answer_query: input.query, ...(input.params ? { params: input.params } : {}) };
 }
+
+/**
+ * What the user sees of a suggestion's summary: its first line (the counts) and the cut. The rest,
+ * such as node ids and table rows, is for the model.
+ */
+export function shortSummary(summary: string): string {
+  const [first, ...rest] = summary.split("\n");
+  return [first, ...rest.filter((line) => line.startsWith("Cut:"))].join("\n");
+}
