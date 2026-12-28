@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { createModelFactory, type ModelFactory } from "./agent/providers.ts";
+import { createChatGpt } from "./chatgpt.ts";
 import { createConnections } from "./connections.ts";
 import { createHttpServer } from "./http.ts";
 import { studioDir } from "./paths.ts";
@@ -53,8 +54,9 @@ export async function startStudio(options: {
   const store = openStore(studioDir());
   const secrets = createSecrets();
   const connections = createConnections(store, secrets);
+  const chatgpt = createChatGpt({ store, secrets });
   const token = randomBytes(32).toString("base64url");
-  const server = createHttpServer({ token, html: options.html, routes: studioRoutes(connections, store, { secrets, makeModel: options.makeModel ?? createModelFactory(secrets) }) });
+  const server = createHttpServer({ token, html: options.html, routes: studioRoutes(connections, store, { secrets, chatgpt, makeModel: options.makeModel ?? createModelFactory(secrets, chatgpt) }) });
 
   await new Promise<void>((resolve) => {
     server.once("error", (error: NodeJS.ErrnoException) => {
@@ -70,6 +72,7 @@ export async function startStudio(options: {
   if (args.open) openBrowser(url);
 
   const close = async () => {
+    chatgpt.close();
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
       server.closeAllConnections();

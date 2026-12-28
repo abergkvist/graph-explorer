@@ -3,11 +3,16 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import type { AiSettings, ModelInfo, ProviderId } from "../../api.ts";
+import type { ChatGpt } from "../chatgpt.ts";
 import { ApiFailure } from "../http.ts";
 import type { Secrets } from "../secrets.ts";
+import { chatGptModel } from "./chatgpt-model.ts";
 
 export type ModelFactory = (settings: AiSettings) => Promise<LanguageModel>;
-export type KeyedProvider = Exclude<ProviderId, "ollama">;
+export type KeyedProvider = "anthropic" | "openai";
+/** The ones listModels covers; ChatGPT has its own list, see chatgpt-model.ts. */
+export type ListedProvider = Exclude<ProviderId, "chatgpt">;
+export const isKeyed = (provider: ProviderId): provider is KeyedProvider => provider === "anthropic" || provider === "openai";
 
 export const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 export const KEY_ENV: Record<KeyedProvider, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY" };
@@ -21,12 +26,13 @@ export async function findKey(provider: KeyedProvider, secrets: Secrets, env: No
 
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
 
-export function createModelFactory(secrets: Secrets, env: NodeJS.ProcessEnv = process.env): ModelFactory {
+export function createModelFactory(secrets: Secrets, chatgpt: ChatGpt, env: NodeJS.ProcessEnv = process.env): ModelFactory {
   return async (settings) => {
     if (settings.provider === "ollama") {
       const baseURL = `${trimSlash(settings.baseUrl || DEFAULT_OLLAMA_URL)}/v1`;
       return createOpenAICompatible({ name: "ollama", baseURL }).chatModel(settings.model);
     }
+    if (settings.provider === "chatgpt") return chatGptModel(chatgpt, settings.model);
     const apiKey = await findKey(settings.provider, secrets, env);
     if (!apiKey) {
       throw new ApiFailure(
@@ -66,7 +72,7 @@ export async function probeOllama(baseUrl?: string): Promise<void> {
 const OPENAI_CHAT = /^(gpt-|o\d|chatgpt-)/;
 
 /** Throws an Error whose text is safe to show: it never contains the key or a provider body. */
-export async function listModels(settings: Pick<AiSettings, "provider" | "baseUrl">, key?: string): Promise<ModelInfo[]> {
+export async function listModels(settings: { provider: ListedProvider; baseUrl?: string }, key?: string): Promise<ModelInfo[]> {
   if (settings.provider === "ollama") {
     const base = trimSlash(settings.baseUrl || DEFAULT_OLLAMA_URL);
     const tags = await getJson(`${base}/api/tags`, {});

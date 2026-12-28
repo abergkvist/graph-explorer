@@ -9,9 +9,11 @@ import {
 import { APICallError, createAgentUIStream, createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import { z } from "zod";
 import type { Connections } from "./connections.ts";
-import type { AiState, KeyPlace } from "../api.ts";
+import type { AiState, KeyPlace, ProviderId } from "../api.ts";
 import { createGraphAgent } from "./agent/agent.ts";
-import { type ModelFactory, findKey, KEY_ENV, keyId, listModels, probeOllama, PROVIDER_NAME, type KeyedProvider } from "./agent/providers.ts";
+import { chatGptModels, planError } from "./agent/chatgpt-model.ts";
+import { type ModelFactory, findKey, isKeyed, KEY_ENV, keyId, listModels, probeOllama, PROVIDER_NAME, type KeyedProvider } from "./agent/providers.ts";
+import type { ChatGpt } from "./chatgpt.ts";
 import { ApiFailure, type Route, type StreamRoute } from "./http.ts";
 import type { Secrets } from "./secrets.ts";
 import type { Store } from "./store.ts";
@@ -48,9 +50,10 @@ const viewQuery = z.object({
   connect: z.union([z.literal("auto"), z.boolean()]).optional(),
 });
 const queryBody = z.object({ query: viewQuery });
+const anyProvider = z.enum(["anthropic", "openai", "chatgpt", "ollama"]);
 const aiBody = z.object({
   settings: z.object({
-    provider: z.enum(["anthropic", "openai", "ollama"]),
+    provider: anyProvider,
     model: z.string().min(1),
     baseUrl: z.string().min(1).optional(),
     maxToolCalls: z.number().int().min(1).max(50),
@@ -73,8 +76,9 @@ const chatBody = z.object({
 const CHAT_MAX_BODY = 4 * 1024 * 1024; // chats grow
 const CHAT_TIMEOUT_MS = 180_000;
 const keyedProvider = z.enum(["anthropic", "openai"]);
-const modelsQuery = z.object({ provider: z.enum(["anthropic", "openai", "ollama"]), baseUrl: z.string().optional() });
+const modelsQuery = z.object({ provider: anyProvider, baseUrl: z.string().optional() });
 const modelsBody = modelsQuery.extend({ key: z.string().optional() });
+const signInBody = z.object({ remember: z.boolean().default(false), newAccount: z.boolean().default(false) });
 const expandBody = z.object({ nodeId: z.string() });
 const savedBody = z.object({ name: z.string().min(1), query: viewQuery, connectionId: z.string().optional() });
 
@@ -100,6 +104,7 @@ function mapAuthFailures<R extends Route | StreamRoute>(routes: R[]): R[] {
 
 export interface AiDeps {
   secrets: Secrets;
+  chatgpt: ChatGpt;
   makeModel: ModelFactory;
   env?: NodeJS.ProcessEnv;
 }
@@ -109,15 +114,17 @@ export function studioRoutes(connections: Connections, store: Store, ai: AiDeps)
 }
 
 /** Error text that is safe to stream: the key is masked, and a refused key says only that. */
-function safeError(error: unknown, provider: string, key: string | undefined): string {
-  if (key && APICallError.isInstance(error) && (error.statusCode === 401 || error.statusCode === 403)) {
-    return `The ${PROVIDER_NAME[provider as KeyedProvider]} key was refused.`;
+function safeError(error: unknown, provider: ProviderId, key: string | undefined): string {
+  const plan = provider === "chatgpt" ? planError(error) : undefined;
+  if (plan) return plan;
+  if (key && isKeyed(provider) && APICallError.isInstance(error) && (error.statusCode === 401 || error.statusCode === 403)) {
+    return `The ${PROVIDER_NAME[provider]} key was refused.`;
   }
   const text = error instanceof Error ? error.message : String(error);
   return key ? text.replaceAll(key, "***") : text;
 }
 
-function chatRoute(connections: Connections, store: Store, { secrets, makeModel, env = process.env }: AiDeps): StreamRoute {
+function chatRoute(connections: Connections, store: Store, { secrets, chatgpt, makeModel, env = process.env }: AiDeps): StreamRoute {
   return {
     method: "POST",
     path: "/api/chat",
@@ -131,7 +138,7 @@ function chatRoute(connections: Connections, store: Store, { secrets, makeModel,
       if (!ai) throw new ApiFailure("AI_NOT_CONFIGURED", "Choose a provider and a model in the AI settings.");
       if (ai.provider === "ollama") await probeOllama(ai.baseUrl);
       const model = await makeModel(ai);
-      const key = ai.provider === "ollama" ? undefined : await findKey(ai.provider, secrets, env);
+      const key = isKeyed(ai.provider) ? await findKey(ai.provider, secrets, env) : ai.provider === "chatgpt" ? await chatgpt.accessToken() : undefined;
       const onError = (error: unknown) => safeError(error, ai.provider, key);
 
       const { agent, capped } = createGraphAgent({ model, runner, adapter, settings, context, maxToolCalls: ai.maxToolCalls });
@@ -162,7 +169,7 @@ function chatRoute(connections: Connections, store: Store, { secrets, makeModel,
   };
 }
 
-function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[] {
+function aiRoutes(store: Store, { secrets, chatgpt, env = process.env }: AiDeps): Route[] {
   const place = async (provider: KeyedProvider): Promise<KeyPlace> => {
     const stored = await secrets.where(keyId(provider));
     return stored !== "none" ? stored : env[KEY_ENV[provider]] ? "env" : "none";
@@ -170,11 +177,13 @@ function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[]
   const state = async (): Promise<AiState> => ({
     settings: store.ai(),
     keys: { anthropic: await place("anthropic"), openai: await place("openai") },
+    chatgpt: await chatgpt.state(),
   });
 
-  const models = async (provider: z.infer<typeof modelsQuery>["provider"], baseUrl?: string, candidate?: string) => {
-    const key = provider === "ollama" ? undefined : candidate || (await findKey(provider, secrets, env));
+  const models = async (provider: ProviderId, baseUrl?: string, candidate?: string) => {
+    const key = isKeyed(provider) ? candidate || (await findKey(provider, secrets, env)) : undefined;
     try {
+      if (provider === "chatgpt") return { models: await chatGptModels(chatgpt) };
       return { models: await listModels({ provider, baseUrl: baseUrl || undefined }, key) };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
@@ -190,7 +199,7 @@ function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[]
       handle: async ({ body }) => {
         const { settings, key, remember } = aiBody.parse(body);
         const trimmed = key?.trim(); // a pasted key often carries a newline
-        if (trimmed && settings.provider !== "ollama") await secrets.set(keyId(settings.provider), trimmed, remember);
+        if (trimmed && isKeyed(settings.provider)) await secrets.set(keyId(settings.provider), trimmed, remember);
         store.saveAi(settings);
         return state();
       },
@@ -202,6 +211,8 @@ function aiRoutes(store: Store, { secrets, env = process.env }: AiDeps): Route[]
         await secrets.delete(keyId(keyedProvider.parse(params.provider)));
       },
     },
+    { method: "POST", path: "/api/ai/chatgpt/sign-in", handle: async ({ body }) => chatgpt.signIn(signInBody.parse(body)) },
+    { method: "DELETE", path: "/api/ai/chatgpt", handle: () => chatgpt.signOut() },
     {
       method: "GET",
       path: "/api/ai/models",

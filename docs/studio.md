@@ -50,10 +50,18 @@ The model list comes from the provider; you can also type a model name.
 | Provider | Needs | Environment variable |
 |---|---|---|
 | Claude (Anthropic API) | an API key from [console.anthropic.com](https://console.anthropic.com/settings/keys) | `ANTHROPIC_API_KEY` |
-| ChatGPT (OpenAI API) | an API key from [platform.openai.com](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` |
+| ChatGPT (your plan) | a ChatGPT Plus or Pro account; no key | |
+| OpenAI (API key) | an API key from [platform.openai.com](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` |
 | Ollama (local) | Ollama running, by default at `http://localhost:11434`; no key | |
 
-A Claude or ChatGPT subscription is not an API key: the API is billed on its own. A key you paste is
+**ChatGPT (your plan)** uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source),
+which OpenAI offers as a preview. Press **Continue with ChatGPT**, sign in in the tab that opens and allow Graph
+Explorer to use your plan. Questions then count against your plan, and never fall back to an API key. See the usage
+and set a limit for the app under [Manage usage](https://chatgpt.com/settings/usage). The browser must run on the
+same computer as the studio, since OpenAI sends you back to `127.0.0.1`. **Sign out** ends the sign-in at OpenAI too;
+the app stays listed in ChatGPT's settings, where you can disconnect it.
+
+With an API key, the API is billed on its own. A Claude subscription cannot be used here. A key you paste is
 kept in the OS keychain if you tick "Remember in keychain", otherwise until the studio stops. Without
 a stored key the studio uses the environment variable, read when it starts.
 

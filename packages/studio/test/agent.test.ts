@@ -9,6 +9,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccessMode, AiSettings } from "../src/api.ts";
 import { createModelFactory } from "../src/server/agent/providers.ts";
+import { createChatGpt } from "../src/server/chatgpt.ts";
 import { createConnections } from "../src/server/connections.ts";
 import { createHttpServer } from "../src/server/http.ts";
 import { studioRoutes } from "../src/server/routes.ts";
@@ -88,10 +89,12 @@ async function start(options: { model?: MockLanguageModelV4; ai?: AiSettings | n
     undefined,
     { value: "pw", remember: false },
   );
+  const chatgpt = createChatGpt({ store, secrets });
   const routes = studioRoutes(connections, store, {
     secrets,
+    chatgpt,
     env: options.realModels ? {} : { ANTHROPIC_API_KEY: KEY },
-    makeModel: options.realModels ? createModelFactory(secrets, {}) : async () => options.model ?? scripted([() => say("hi")]),
+    makeModel: options.realModels ? createModelFactory(secrets, chatgpt, {}) : async () => options.model ?? scripted([() => say("hi")]),
   });
   server = createHttpServer({ token, html: () => "", routes });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
@@ -316,6 +319,13 @@ describe("POST /api/chat", () => {
     const { status, text } = await chat(port, question(id));
     expect(status).toBe(409);
     expect(JSON.parse(text).error.code).toBe("AI_NOT_CONFIGURED");
+  });
+
+  it("ChatGPT without a sign-in answers AI_NOT_CONFIGURED", async () => {
+    const { port, id } = await start({ realModels: true, ai: { provider: "chatgpt", model: "gpt-6.3-astra", maxToolCalls: 20 } });
+    const { status, text } = await chat(port, question(id));
+    expect(status).toBe(409);
+    expect(JSON.parse(text).error).toMatchObject({ code: "AI_NOT_CONFIGURED", message: expect.stringContaining("not signed in") });
   });
 
   describe("the ontology", () => {

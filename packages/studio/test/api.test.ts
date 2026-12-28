@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { guardReads, type QueryRunner, type RunResult } from "@graph-explorer/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionSettings } from "../src/api.ts";
+import { createChatGpt } from "../src/server/chatgpt.ts";
 import { createConnections } from "../src/server/connections.ts";
 import { createHttpServer } from "../src/server/http.ts";
 import { studioRoutes } from "../src/server/routes.ts";
@@ -53,7 +54,7 @@ async function start(env: NodeJS.ProcessEnv = {}): Promise<number> {
     };
     return guardReads(inner);
   });
-  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, env, makeModel: async () => { throw new Error("no model in this test"); } }) });
+  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, chatgpt: createChatGpt({ store, secrets }), env, makeModel: async () => { throw new Error("no model in this test"); } }) });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
   return (server.address() as AddressInfo).port;
 }
@@ -87,6 +88,17 @@ describe("AI settings API", () => {
     for (const text of [put.text, get.text, readFileSync(join(dir, "studio.json"), "utf8")]) expect(text).not.toContain("sk-test-secret");
     expect(get.json.keys.anthropic).toBe("session");
     expect(get.json.settings).toEqual(settings);
+  });
+
+  it("ChatGPT needs a sign-in, which the page opens", async () => {
+    const port = await start({ OPENAI_API_KEY: "x" });
+    expect((await call(port, "GET", "/api/ai")).json.chatgpt).toEqual({ place: "none", known: false, pending: false });
+    expect((await call(port, "GET", "/api/ai/models?provider=chatgpt")).json).toEqual({ models: [], error: expect.stringContaining("not signed in") });
+    const { json } = await call(port, "POST", "/api/ai/chatgpt/sign-in", { remember: false });
+    expect(json.url).toMatch(/^https:\/\/auth\.openai\.com\//);
+    expect((await call(port, "GET", "/api/ai")).json.chatgpt.pending).toBe(true);
+    expect((await call(port, "DELETE", "/api/ai/chatgpt")).json).toEqual({ revoked: true });
+    expect((await call(port, "GET", "/api/ai")).json.chatgpt.pending).toBe(false);
   });
 
   it("the key comes from the environment when none is stored", async () => {

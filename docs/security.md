@@ -108,6 +108,11 @@ client may keep with the conversation (Claude Desktop does).
 - **Keys stay in the studio server.** They are never sent to the browser, written to `studio.json` or
   logged, and an error from the provider is shown without the key. The browser only learns where a
   key is kept.
+- **The ChatGPT sign-in** also stays in the studio server. The refresh token, the client id and your email address are
+  kept in memory, or in the keychain if you tick "Remember in keychain"; the access token, which lasts an hour, only in
+  memory. The browser learns your email address and where the sign-in is kept. `studio.json` holds the ids OpenAI knows
+  the studio and your account by, which give no access. During a sign-in the studio listens on a second port on
+  `127.0.0.1`, for at most 10 minutes, and accepts only the answer to that sign-in.
 - **Limits.** The [limits](mcp.md#limits) of the MCP server apply to every query the assistant runs, and it
   has a cap on tool calls and a 3 minute timeout per question, see
   [AI configuration](studio.md#ai-configuration). Stop, or closing the page, ends the run.
@@ -116,5 +121,6 @@ client may keep with the conversation (Claude Desktop does).
   it asks for, and summaries of the queries it suggests (including up to 50 table rows); the chat so far,
   without the tool calls, outputs and thinking of earlier questions; and with each question its context, as data in the question: the active tab's
   query, the editor selection, the selected node (id, labels and caption) and the last query error.
-  With Ollama this stays on your machine; with Claude and ChatGPT it goes to Anthropic or OpenAI.
+  With Ollama this stays on your machine; with Claude and ChatGPT it goes to Anthropic or OpenAI. With your ChatGPT
+  plan the requests ask OpenAI not to store the answers (`store: false`).
 - Memgraph cannot PROFILE inside a transaction, so the assistant gets only EXPLAIN plans there.

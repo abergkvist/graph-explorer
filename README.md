@@ -30,7 +30,8 @@ This needs Node 22 or later, and opens the studio in your browser. Add a connect
 - **Ask the assistant** in plain language. It reads the schema, explores with read-only queries and gives you the Cypher
   it used. It can also explain errors and query plans.
 
-The studio runs on your own computer. The assistant needs an API key for Claude or OpenAI, or a local Ollama model.
+The studio runs on your own computer. The assistant uses your ChatGPT plan (Plus or Pro),
+an API key for Claude or OpenAI, or a local Ollama model.
 
 [More about the studio](https://github.com/abergkvist/graph-explorer/blob/main/docs/studio.md)
 
@@ -106,7 +107,7 @@ MCP server let the model read it before it writes Cypher. [How to set it up](htt
   only with data you can restore.
 - **Data goes to your AI provider.** The model gets the schema with example values and the results of the queries it runs. With
   Ollama, it stays on your computer.
-- **Passwords and API keys** in the studio are kept in memory, or in the system keychain if you choose.
+- **Passwords, API keys and the ChatGPT sign-in** in the studio are kept in memory, or in the system keychain if you choose.
 
 [All the details, and what the checks do not stop](https://github.com/abergkvist/graph-explorer/blob/main/docs/security.md)
 
