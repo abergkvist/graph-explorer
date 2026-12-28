@@ -63,7 +63,7 @@ afterEach(async () => {
 });
 
 async function start(options: { model?: MockLanguageModelV4; ai?: AiSettings | null; accessMode?: AccessMode; failFirst?: boolean; ontology?: string; realModels?: boolean }) {
-  const store = openStore(dir, []);
+  const store = openStore(dir);
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   let failures = options.failFirst ? 1 : 0;
   const connections = createConnections(store, secrets, (settings) => {

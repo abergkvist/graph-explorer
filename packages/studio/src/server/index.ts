@@ -40,7 +40,6 @@ function openBrowser(url: string): void {
 export async function startStudio(options: {
   argv: string[];
   html: () => string;
-  exampleStore: string;
   /** Tests inject a mock model here. */
   makeModel?: ModelFactory;
 }): Promise<{ url: string; close(): Promise<void> }> {
@@ -51,7 +50,7 @@ export async function startStudio(options: {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
-  const store = openStore(studioDir(), [{ kind: "relate", name: "Example: trains", store: options.exampleStore }]);
+  const store = openStore(studioDir());
   const secrets = createSecrets();
   const connections = createConnections(store, secrets);
   const token = randomBytes(32).toString("base64url");

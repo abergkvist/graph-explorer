@@ -33,7 +33,7 @@ afterEach(async () => {
 });
 
 async function start(env: NodeJS.ProcessEnv = {}): Promise<number> {
-  const store = openStore(dir, []);
+  const store = openStore(dir);
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   const connections = createConnections(store, secrets, (settings, password) => {
     const record = { settings, password, calls: [] as { cypher: string; write?: boolean }[], closed: false };
@@ -289,7 +289,7 @@ describe("connections", () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     const slow = { ...secrets, set: async (...args: Parameters<typeof secrets.set>) => (await held, secrets.set(...args)) };
     const passwords: string[] = [];
-    const store = openStore(dir, []);
+    const store = openStore(dir);
     const connections = createConnections(store, slow, (_settings, password) => {
       passwords.push(password);
       return { accessMode: "read", run: async () => ({ keys: [], rows: [], truncated: false }), runShow: async () => ({ keys: [], rows: [], truncated: false }), close: async () => {} };

@@ -25,7 +25,7 @@ try {
 
   const env = {
     PATH: process.env.PATH,
-    GRAPH_STORE: join(installed, "dist/example.rl"),
+    GRAPH_STORE: fileURLToPath(new URL("../../../data/trains.rl", import.meta.url)),
     GRAPH_STATE_DIR: join(temp, "state"),
   };
   await client.connect(new StdioClientTransport({ command: join(project, "node_modules/.bin/graph-explorer"), args: ["mcp"], env }));
@@ -38,7 +38,6 @@ try {
   assert.ok(html.length > 500_000);
   assert.ok(existsSync(join(installed, "dist/view-licenses.md")));
   assert.ok(existsSync(join(installed, "LICENSE")) && existsSync(join(installed, "README.md")));
-  assert.ok(existsSync(join(installed, "dist/example.rl")));
   const answer = await client.callTool(countTrips);
   assert.ok(!answer.isError, answer.content[0].text);
   assert.deepEqual(JSON.parse(answer.content[0].text).table.rows, [[2949]]);
@@ -74,7 +73,7 @@ try {
     assert.equal((await fetch(new URL("api/connections", url))).status, 403);
     const listed = await fetch(new URL("api/connections", url), { headers: { "x-studio-token": token } });
     assert.equal(listed.status, 200);
-    assert.ok((await listed.json()).some((c) => c.name === "Example: trains"));
+    assert.deepEqual(await listed.json(), []);
   } finally {
     studio.kill();
   }

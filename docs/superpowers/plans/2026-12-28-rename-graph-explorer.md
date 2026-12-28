@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, pnpm workspaces, esbuild, vitest, GitHub Actions, npm trusted publishing, mcp-publisher.
 
-**Spec:** [Spote note, section "Namnbytet"](https://spote.cloud/app/note/094f8856-6915-480d-a1f2-fb8cab449fd0), plus Anders's decision 2026-12-28: the MCP server has no example graph and always needs a database. The example stays in the studio.
+**Spec:** [Spote note, section "Namnbytet"](https://spote.cloud/app/note/094f8856-6915-480d-a1f2-fb8cab449fd0), plus Anders's decision 2026-12-28: the MCP server has no example graph and always needs a database. The studio has no example database either; it starts empty. `data/` stays in the repo as test data and is no longer packaged.
 
 ## Global Constraints
 
@@ -44,8 +44,8 @@ The code already requires one since `03831ea`; the README still promises an exam
 **Files:**
 - Modify: `README.md`, `packages/server/src/config.ts` (type and comment), `packages/server/src/index.ts` (the unused fallback to `example.rl`)
 
-- [ ] **Step 1: Remove the dead fallback.** `Config.relate` becomes `{ store: string }`, and `serveMcp` uses `config.relate.store` directly. The studio keeps `example.rl`. The existing tests cover the behavior.
-- [ ] **Step 2: Correct the README.** The introduction and quick start no longer promise a server without a database or settings. The client configurations in the quick start get Bolt settings. "The default database" becomes "The example graph" and says that it opens in the studio. "Relate mode" no longer calls the example the server's default.
+- [ ] **Step 1: Remove the dead fallback.** `Config.relate` becomes `{ store: string }`, and `serveMcp` uses `config.relate.store` directly. The existing tests cover the behavior.
+- [ ] **Step 2: Correct the README.** The introduction and quick start no longer promise a server without a database or settings. The client configurations in the quick start get Bolt settings. "The default database" goes (see Task 5b).
 - [ ] **Step 3: Run** `pnpm typecheck && pnpm test`. Expected: PASS.
 - [ ] **Step 4: Commit** `docs: the MCP server needs a database`.
 
@@ -159,6 +159,13 @@ await import("@abergkvist/graph-explorer/dist/index.js");
 - [ ] **Step 4: Run** `pnpm install && pnpm smoke`. Expected: `smoke: ok`.
 - [ ] **Step 5: Commit** `feat: keep mcp-graph-explorer as a pointer to the new package`.
 - [ ] **Step 6: Run the integration tests** with the databases up: `docker compose -f docker/compose.yaml up -d`, then `pnpm test:integration`. Expected: PASS. Then ask Anders before pushing the branch and opening the PR.
+
+### Task 5b: No example database in the studio
+
+- [ ] **Step 1: Tests first.** A new store has no connections; the smoke test expects an empty connection list and reads `data/trains.rl` from the repo.
+- [ ] **Step 2: Remove** the seed argument of `openStore`, `exampleStore` in `startStudio`, the copy in `build.mjs`, and the welcome banner. The existing "No connections" page is the first screen.
+- [ ] **Step 3: README and LICENSE** no longer mention an example graph in the package.
+- [ ] **Step 4: Check in the browser** with an empty `GRAPH_EXPLORER_STUDIO_DIR`: the first screen, and adding a first connection.
 
 ### Task 6: Move Anders's studio data (once, not committed)
 

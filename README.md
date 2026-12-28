@@ -7,15 +7,14 @@ with Neo4j, Memgraph, ArcadeDB and other databases that speak Cypher over BOLT, 
 The model writes Cypher, and the server runs it. The answer is shown as a graph, a table or a single
 value in an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) view.
 
-It also has a local [studio](#studio) for querying without an MCP client. The studio opens with an
-example graph, so you can try it without a database.
+It also has a local [studio](#studio) for querying without an MCP client.
 
 ![A question about an earlier, smaller example network answered as a graph, then explored with node properties, Cypher, a geographic layout and search](https://raw.githubusercontent.com/abergkvist/graph-explorer/main/docs/demo.gif)
 
 ## Quick start
 
 Requirements: Node 22 or later, an MCP client and a graph database. If you have no database, start one
-[with example data](#try-them-with-example-data) or open the [studio](#studio). There is nothing to
+[with example data](#try-them-with-example-data). There is nothing to
 install for the server itself: the client downloads and starts it with `npx`.
 
 **Claude Desktop:** open Settings → Developer → Edit Config (`claude_desktop_config.json`) and add
@@ -51,43 +50,6 @@ path as `command` (`which npx`).
 
 Query results are [sent to the language model](#what-is-sent-to-the-model).
 
-## The example graph
-
-The [studio](#studio) opens an example graph that comes with the package: the train traffic in
-Sweden on **Tuesday 8 December 2026**, joined to the track network ([data sources](#data)). It has
-19 operators, 2,949 trips with 28,734 stop times, 1,183 sections of track, with 1,329 stops: 619 from the timetables and 710 that only the track network
-knows.
-
-```
-(:Agency)-[:HAS_ROUTE]->(:Route)-[:HAS_TRIP]->(:Trip)-[:HAS_STOP_TIME]->(:StopTime)-[:AT]->(:Stop)
-(:StopTime)-[:NEXT_STOP]->(:StopTime)
-(:Stop)-[:SECTION {km}]->(:Stop)
-```
-
-Ask the studio's assistant for example:
-
-- Which operators call at Göteborg Centralstation, and how many trips does each have?
-- Show the track within six sections of Falun (signature FLN).
-- What is the way by track from Falun to Avesta Krylbo (AVKY), and how many kilometres is it?
-- Which trains leave Falun after 08:00, and where do they go?
-
-`Stop.signature` is the Swedish station signature. Times are text such as `08:28:00`, and may pass
-`24:00:00`; `departure_minutes` and `arrival_minutes` count from midnight. A trip has no departure at
-its last stop. `pickup_type` 1 means that one cannot board there, `drop_off_type` 1 that one cannot
-get off. `Trip.number` is the train number; 84 trips whose number is shared by a whole line have none.
-The shortest path counts sections, not kilometres.
-
-**Known gaps.** The timetables and the track network come from different sources and do not match
-fully:
-
-- 710 stops are places on the track that match no stop in the timetables. They have a signature and a name
-  but no `stop_id`: `MATCH (s:Stop) WHERE s.stop_id IS NULL RETURN s`
-- 217 stops from the timetables have no track (147 of them have trains that day), such as many small
-  halts and the Danish stations: `MATCH (s:Stop) WHERE NOT (s)-[:SECTION]-() RETURN s`
-- Stockholm's local traffic (SL) is not included.
-- Double-clicking a busy station adds 50 of its neighbors, which are mostly stop times. Ask for the
-  track around it instead.
-
 ## Your own Relate database
 
 Set `GRAPH_STORE` to the **absolute path** of your Relate store:
@@ -113,9 +75,7 @@ store, point `GRAPH_STORE` to a copy.
 
 ## Relate mode
 
-Relate is used as a **single file, opened read-only**. The studio's example,
-[data/trains.rl](https://github.com/abergkvist/graph-explorer/blob/main/data/trains.rl), is one
-artifact that can be reviewed, committed and shipped in the package, and reading does not change it.
+Relate is used as a **single file, opened read-only**; reading does not change it.
 
 Relate runs on macOS and Linux (x64 and arm64) and Windows (x64). **Linux x64 needs glibc 2.39 or
 later**, so for example Ubuntu 22.04 and Debian 12 are too old. Tested on macOS arm64 and, for the
@@ -167,7 +127,7 @@ Set `GRAPH_URI` to connect.
 **Upgrading from `mcp-graph-explorer`:** the package is now `@abergkvist/graph-explorer`, and the MCP
 server needs the argument `mcp`. The old name still starts the MCP server, but gets no new features.
 It no longer opens an example graph or `bolt://localhost:7687` by itself: set `GRAPH_URI` or
-`GRAPH_STORE`. The example graph is in the studio.
+`GRAPH_STORE`.
 
 ### Telling the model what the graph means
 
@@ -287,8 +247,7 @@ reads counts, types and connections in one call. Without it the server uses plai
 
 ### Try them with example data
 
-Needs Docker. The data is a smaller railway network, not the studio's example graph: 82 operational points
-and 84 sections of line in Dalarna and Gävle.
+Needs Docker. The data is a small railway network: 82 operational points and 84 sections of line in Dalarna and Gävle.
 
 ```
 (:Station | :Junction)-[:CONNECTS]->(:TrackSection)-[:CONNECTS]->(:Station | :Junction)
@@ -321,8 +280,8 @@ It uses the same view, limits and read-only check as the MCP server.
 npx @abergkvist/graph-explorer [--port 7400] [--no-open]
 ```
 
-It listens on `http://127.0.0.1:7400/` and opens the browser (not with `--no-open`). The first start
-adds the example graph as the connection "Example: trains". Connections, history and saved queries
+It listens on `http://127.0.0.1:7400/` and opens the browser (not with `--no-open`). It starts without
+connections: add your database first. Connections, history and saved queries
 are kept in `studio.json`, in `~/Library/Application Support/graph-explorer/` on macOS,
 `%APPDATA%\graph-explorer\` on Windows and `$XDG_CONFIG_HOME/graph-explorer/` (default
 `~/.config/`) on Linux. Set `GRAPH_EXPLORER_STUDIO_DIR` to use another directory. Passwords are not
@@ -581,7 +540,8 @@ Design notes are in [docs/](https://github.com/abergkvist/graph-explorer/tree/ma
 
 ## Data
 
-The example graph is built from the files in
+`data/trains.rl` is test data and is not in the npm package. It holds the train traffic in Sweden on
+8 December 2026, joined to the track network, and is built from the files in
 [data/source/](https://github.com/abergkvist/graph-explorer/tree/main/data/source):
 
 - **Timetables:** GTFS Sverige 2 from [Trafiklab](https://www.trafiklab.se/api/gtfs-datasets/gtfs-sverige-2/),
@@ -605,5 +565,5 @@ not be used for travel or operations.
 
 [Apache-2.0](https://github.com/abergkvist/graph-explorer/blob/main/LICENSE) for the code. The
 data is not covered by it: the publisher's terms apply to the RINF data (in `docker/seed.cypher`,
-`data/source/rinf_sections.csv`, `data/trains.rl` and the npm package's `dist/example.rl`), and the
+`data/source/rinf_sections.csv` and `data/trains.rl`), and the
 Trafiklab data is CC0 1.0.
