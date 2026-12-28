@@ -489,7 +489,7 @@ The packages:
 - `server`: the published `@abergkvist/graph-explorer` package, the MCP tools and the Bolt and Relate runners; bundles `normalizer`, `core` and the built `view` (which contains `ui-core`).
 - `ui-core`: the graph and table components, source only; private and not published, like `core`; used by `view`.
 - `view`: the MCP Apps shell around `ui-core` (React, shadcn/ui, Sigma, CodeMirror), built into one HTML file for `server`.
-- `studio`: the studio's local HTTP server on top of `core`, and its app around `ui-core`, built into one HTML file; private, bundled into `server`, which starts it with `studio`.
+- `studio`: the studio's local HTTP server on top of `core`, and its app around `ui-core`, built into one HTML file; private, bundled into `server`, which opens it by default.
 
 To work on `ui-core` without a host or a database, start the fixtures page with
 `pnpm --filter @graph-explorer/ui-core dev` and open `/?fixture=graph`

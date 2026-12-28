@@ -129,7 +129,7 @@ Usage:
 **Upgrading from `mcp-graph-explorer`:** the package is now `@abergkvist/graph-explorer`, and the MCP
 server needs the argument `mcp`. The old name still starts the MCP server, but gets no new features.
 It no longer opens an example graph or `bolt://localhost:7687` by itself: set `GRAPH_URI` or
-`GRAPH_STORE`. The example graph is in the studio.
+`GRAPH_STORE`.
 ```
 
   Moving the studio to the top of the README is a later PR.
@@ -175,7 +175,7 @@ Run with every studio stopped and **before** the renamed studio is started the f
 - [ ] **Step 2: Save as `move-studio.mjs` in the scratchpad and run** `node <scratchpad>/move-studio.mjs` from the repo root:
 
 ```js
-import { constants, copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -183,15 +183,17 @@ const { Entry } = createRequire(resolve("packages/studio/package.json"))("@napi-
 const dir = (name) => join(homedir(), "Library/Application Support", name);
 const from = join(dir("mcp-graph-explorer"), "studio.json");
 const to = join(dir("graph-explorer"), "studio.json");
-mkdirSync(dir("graph-explorer"), { recursive: true, mode: 0o700 });
-copyFileSync(from, to, constants.COPYFILE_EXCL); // fails rather than overwrite
-const { connections } = JSON.parse(readFileSync(to, "utf8"));
+if (existsSync(to)) throw new Error(`${to} exists already`);
+const { connections } = JSON.parse(readFileSync(from, "utf8"));
 let moved = 0;
 for (const id of [...connections.map((c) => c.id), "ai:anthropic", "ai:openai"]) {
   let secret;
   try { secret = new Entry("mcp-graph-explorer", id).getPassword(); } catch { /* nothing stored */ }
   if (secret) { new Entry("graph-explorer", id).setPassword(secret); moved++; }
 }
+// Last, so that the script can be run again if the keychain refuses.
+mkdirSync(dir("graph-explorer"), { recursive: true, mode: 0o700 });
+copyFileSync(from, to);
 console.log(`${connections.length} connections, ${moved} secrets copied`);
 ```
 
@@ -201,8 +203,9 @@ console.log(`${connections.length} connections, ${moved} secrets copied`);
 
 The repo is renamed right after the merge, because the README's new links and npm's provenance check need the new address.
 
+- [ ] **Step 0: Confirm the npm scope, before the merge.** `mcp-graph-explorer` is published by the npm account `tullamore`, and an account can only publish under its own name or an organization it belongs to. Create the free npm organization `abergkvist`, or confirm that you own it. If the name is taken, choose another package name before merging.
 - [ ] **Step 1: Merge the PR**, then rename the GitHub repo to `graph-explorer`. Locally: `git remote set-url origin https://github.com/abergkvist/graph-explorer.git`. The local folder can keep its name.
-- [ ] **Step 2: Create the npm package.** Trusted publishing is set on an existing package, so publish a placeholder `0.0.0-stage` of `@abergkvist/graph-explorer` with `npm publish --access public`, as for the old name on 29 November. Then add the trusted publisher: repository `abergkvist/graph-explorer`, workflow `release.yml`, stage publish only.
+- [ ] **Step 2: Create the npm package.** Trusted publishing is set on an existing package, so publish a placeholder `0.0.0-stage` of `@abergkvist/graph-explorer` with `npm publish --access public --tag stage`, as for the old name on 29 November. Then add the trusted publisher: repository `abergkvist/graph-explorer`, workflow `release.yml`, stage publish only.
 - [ ] **Step 3: Tag `v0.3.0`** and push the tag. Approve the staged version on npm with 2FA. Check: `npm view @abergkvist/graph-explorer version` prints `0.3.0`.
 - [ ] **Step 4: Test it from npm**, outside the repo: `npx -y @abergkvist/graph-explorer` opens the studio, and Claude Desktop with the README's quick start and a running database answers a question and shows the graph.
 - [ ] **Step 5: Publish the pointer:** `pnpm --filter mcp-graph-explorer publish --access public`. Check that an unchanged old Claude Desktop configuration, pinned to `mcp-graph-explorer@0.3.0` to get past the npx cache, with a database configured, still starts.
