@@ -34,6 +34,12 @@ importers:
         specifier: 1.4.0
         version: 1.4.0
 
+  packages/legacy:
+    dependencies:
+      '@abergkvist/graph-explorer':
+        specifier: workspace:^
+        version: link:../server
+
   packages/normalizer:
     devDependencies:
       neo4j-driver:
