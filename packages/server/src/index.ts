@@ -22,7 +22,7 @@ function configOrExit() {
 function serveMcp(): void {
   const config = configOrExit();
   const runner = config.relate
-    ? createRelateRunner(config.relate.store ?? fileURLToPath(new URL("./example.rl", import.meta.url)))
+    ? createRelateRunner(config.relate.store)
     : createRunner(config);
   const adapter = adapterFor(config.dialect);
   const selection = createSelectionStore(config);
