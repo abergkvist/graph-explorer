@@ -24,7 +24,7 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
   const sigma = new Sigma(graph, el, {
     primitives: {
       nodes: { shapes: [sdfCircle(), sdfSquare(), sdfDiamond(), sdfTriangle()] },
-      edges: { paths: [pathLine(), pathCurved(), pathLoop()], extremities: [extremityArrow()] },
+      edges: { paths: [pathLine(), pathCurved(), pathLoop()], extremities: [extremityArrow()], label: { minVisibilityThreshold: 0.99, fullVisibilityThreshold: 1 } }, // a type that does not fit is left out
     },
     styles: {
       nodes: {
@@ -49,6 +49,7 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
       renderEdgeLabels: true,
       labelRenderedSizeThreshold: 4,
       labelDensity: 0.7,
+      labelGridCellSize: 150, // names are wide: fewer of them, so that they rarely overlap
       stagePadding: 60,
     },
   });
@@ -109,7 +110,8 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
       graph.mergeEdgeAttributes(edge.id, {
         size: chosen ? 4 : 1.8,
         color: chosen ? colors.label : faded ? colors.faded : colors.edge,
-        label: chosen || (showTypes && !faded) ? edge.type : "",
+        // Sigma fades text near the nodes; the spaces keep that away from the letters.
+        label: chosen || (showTypes && !faded) ? `   ${edge.type}   ` : "",
         labelColor: colors.label,
         visibility: gone ? "hidden" : "visible",
       });
@@ -142,12 +144,13 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
 
     // An expand only places the new nodes; running the forces again would pull them back in.
     if (layout === "force" && !known && graph.order > 1) {
-      // Low gravity and many slow iterations untangle sparse networks. Above 300 nodes the
+      // Strong gravity holds unconnected parts together: they would otherwise drift so far apart that each
+      // one shrinks to a dot. Many slow iterations untangle sparse networks. Above 300 nodes the
       // Barnes-Hut approximation keeps it fast.
       const large = graph.order > 300;
       forceAtlas2.assign(graph, {
         iterations: large ? 1200 : 3000,
-        settings: { adjustSizes: false, gravity: 0.05, scalingRatio: 10, slowDown: 2, barnesHutOptimize: large },
+        settings: { adjustSizes: false, gravity: 0.5, strongGravityMode: true, scalingRatio: 10, slowDown: 2, barnesHutOptimize: large },
       });
     }
     paint();
@@ -158,6 +161,8 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
       const previous = currentPositions();
       data = next;
       arrange(previous);
+      // A new graph is shown whole; an expand keeps the view where it is.
+      if (!next.nodes.some((n) => previous.has(n.id))) void sigma.getCamera().reset();
     },
     setLayout(next) {
       if (next === layout) return;
