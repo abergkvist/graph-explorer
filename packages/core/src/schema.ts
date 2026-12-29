@@ -1,4 +1,4 @@
-import { toJson, type Json, type SchemaNames } from "@graph-explorer/normalizer";
+import { toJson, type Callable, type Json, type SchemaNames } from "@graph-explorer/normalizer";
 import type { DialectAdapter, LabelData, PropertyData } from "./dialects/index.ts";
 import type { QueryRunner } from "./runner.ts";
 
@@ -90,10 +90,25 @@ export async function readSchema(runner: QueryRunner, adapter: DialectAdapter): 
   return { dialect: adapter.name, labels: out, notes };
 }
 
+/** Sorted, and once per name: overloads have a row each. A database that refuses the query has none. */
+async function readCallables(runner: QueryRunner, cypher: string | undefined): Promise<Callable[]> {
+  if (!cypher) return [];
+  const rows = await runner.run(cypher, {}, 10_000).then((result) => result.rows, () => []);
+  const found = new Map<string, Callable>();
+  for (const [name, signature, description] of rows as string[][]) {
+    if (!found.has(name!)) found.set(name!, { name: name!, ...(signature && { signature }), ...(description && { description }) });
+  }
+  return [...found.values()].sort((a, b) => byName(a.name, b.name));
+}
+
 /** Only names, without the example values that make readSchema slow. */
 export async function readNames(runner: QueryRunner, adapter: DialectAdapter): Promise<SchemaNames> {
   const { labels } = await adapter.readSchema(runner);
-  const names: SchemaNames = { labels: [], relationshipTypes: [], nodeProperties: {}, relationshipProperties: {} };
+  const [procedures, functions] = await Promise.all([
+    readCallables(runner, adapter.callables?.procedures),
+    readCallables(runner, adapter.callables?.functions),
+  ]);
+  const names: SchemaNames = { labels: [], relationshipTypes: [], nodeProperties: {}, relationshipProperties: {}, procedures, functions };
   const merge = (into: Record<string, string[]>, key: string, properties: PropertyData[]) =>
     (into[key] = [...new Set([...(into[key] ?? []), ...properties.map((p) => p.name)])].sort(byName));
   for (const entry of labels) {

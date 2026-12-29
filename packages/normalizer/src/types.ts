@@ -31,6 +31,8 @@ export interface ViewQuery {
 export interface GraphResult { nodes: GraphNode[]; edges: GraphEdge[]; table: Table; meta: Meta; query?: ViewQuery;
   /** Per label, the property shown as a node's caption; present only when the user has chosen some. */
   captions?: Record<string, string> }
+/** A procedure or function the database has, with its namespace: `apoc.text.join`. */
+export interface Callable { name: string; signature?: string; description?: string }
 /** The names in the database, for completing Cypher in the view's editor. */
 export interface SchemaNames {
   labels: string[];
@@ -39,4 +41,7 @@ export interface SchemaNames {
   nodeProperties: Record<string, string[]>;
   /** Property names per relationship type. */
   relationshipProperties: Record<string, string[]>;
+  /** Empty when the database cannot list them. */
+  procedures: Callable[];
+  functions: Callable[];
 }

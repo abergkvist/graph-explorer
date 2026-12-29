@@ -20,5 +20,10 @@ export const memgraph: DialectAdapter = {
   plans: "rows",
   idExpr: (v) => `id(${v})`,
   toIdParam: (id) => (/^\d+$/.test(id) ? driver.int(id) : undefined),
+  // Only query modules, such as MAGE: Memgraph does not list its built-in functions.
+  callables: {
+    procedures: "CALL mg.procedures() YIELD name, signature RETURN name, signature, '' AS description",
+    functions: "CALL mg.functions() YIELD name, signature RETURN name, signature, '' AS description",
+  },
   readSchema: (runner) => readGeneric(runner, { listsNames: false, readMarks }),
 };

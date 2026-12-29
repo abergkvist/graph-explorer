@@ -50,7 +50,8 @@ Cypher in plain text. To add or adapt one:
 
 1. Copy the file closest to your database.
 2. Set `name`, `idExpr`, `toIdParam` and `readSchema`. `readGeneric` in `generic.ts` is a starting
-   point that uses portable Cypher.
+   point that uses portable Cypher. If the database can list its procedures and functions, set
+   `callables` too, so that the editor completes them.
 3. Register it in `dialects/index.ts`.
 4. Add the value to `choices` for `GRAPH_DIALECT` in `server.json`.
 5. Run `pnpm build`.

@@ -1,6 +1,6 @@
 import { toJson } from "@graph-explorer/normalizer";
 import type { QueryRunner } from "../runner.ts";
-import { applyMarks, missingNames, readGeneric, showMarks, withinBudget } from "./generic.ts";
+import { applyMarks, missingNames, readGeneric, showCallables, showMarks, withinBudget } from "./generic.ts";
 import type { DialectAdapter, PropertyData, SchemaData } from "./types.ts";
 
 // APOC gives counts, types and what each relationship connects in one call. schema.ts makes the text.
@@ -60,5 +60,6 @@ export const neo4j: DialectAdapter = {
   plans: "summary",
   idExpr: (v) => `elementId(${v})`,
   toIdParam: (id) => id || undefined,
+  callables: showCallables,
   readSchema,
 };

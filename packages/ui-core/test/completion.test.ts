@@ -1,7 +1,7 @@
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { completeKeyword, completeNames } from "../src/completion.ts";
+import { completeCallable, completeKeyword, completeNames } from "../src/completion.ts";
 
 /** The offered words with the cursor at the end of `text`. */
 const offered = (text: string, explicit = false) =>
@@ -38,6 +38,8 @@ const names = {
   relationshipTypes: ["KNOWS", "LIVES_IN"],
   nodeProperties: { Person: ["age", "name"], Place: ["city", "name"], "": ["tag"] },
   relationshipProperties: { KNOWS: ["since"] },
+  procedures: [{ name: "apoc.meta.schema" }, { name: "db.labels" }],
+  functions: [{ name: "apoc.text.join" }, { name: "date" }, { name: "date.truncate" }, { name: "toUpper" }],
 };
 /** The names offered with the cursor at the end of `text`. */
 const named = (text: string) =>
@@ -77,5 +79,34 @@ describe("completeNames", () => {
 
   it("offers nothing until the names are read", () => {
     expect(completeNames(new CompletionContext(EditorState.create({ doc: "(n:" }), 3, false), undefined)).toBeNull();
+  });
+});
+
+/** The procedures and functions offered with the cursor at the end of `text`. */
+const callable = (text: string, explicit = false) =>
+  completeCallable(new CompletionContext(EditorState.create({ doc: text }), text.length, explicit), names)
+    ?.options.map((option) => option.label) ?? [];
+
+describe("completeCallable", () => {
+  it("offers procedures after CALL and functions elsewhere", () => {
+    expect(callable("CALL apoc.")).toEqual(["apoc.meta.schema"]);
+    expect(callable("CALL d")).toEqual(["db.labels"]);
+    expect(callable("RETURN apoc.te")).toEqual(["apoc.text.join"]);
+    expect(callable("MATCH (n) RETURN toup")).toEqual(["toUpper"]);
+    expect(callable("RETURN size(toU")).toEqual(["toUpper"]);
+  });
+
+  it.each(["MATCH (to", "MATCH (n) RETURN n AS to", "MATCH (n {to", "RETURN 'to", "MATCH (n:to", "RETURN $to", "RETURN t", "RETURN date"])(
+    "offers nothing in %j",
+    (text) => expect(callable(text)).toEqual([]),
+  );
+
+  it("tells a namespace from a variable", () => {
+    expect(named("RETURN apoc.")).toEqual([]);
+    expect(named("CALL db.")).toEqual([]);
+    expect(callable("RETURN date.")).toEqual(["date.truncate"]);
+    expect(callable("MATCH (date:Person) RETURN date.")).toEqual([]);
+    expect(named("MATCH (date:Person) RETURN date.")).toEqual(["age", "name"]);
+    expect(named("MATCH (n) WITH n AS date RETURN date.")).toContain("age");
   });
 });

@@ -185,6 +185,12 @@ export async function showMarks(runner: QueryRunner): Promise<Marks> {
   return marks;
 }
 
+/** Procedures and functions as Neo4j and Relate list them. */
+export const showCallables = {
+  procedures: "SHOW PROCEDURES YIELD name, signature, description RETURN name, signature, description",
+  functions: "SHOW FUNCTIONS YIELD name, signature, description RETURN name, signature, description",
+};
+
 export interface GenericOptions {
   /** Whether db.labels() and db.relationshipTypes() exist. */
   listsNames: boolean;
