@@ -1,5 +1,6 @@
-import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
-import type { SchemaNames } from "@graph-explorer/normalizer";
+import { pickedCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import type { EditorView } from "@codemirror/view";
+import type { Callable, SchemaNames } from "@graph-explorer/normalizer";
 
 const KEYWORDS = (
   "MATCH OPTIONAL WHERE RETURN WITH AS DISTINCT ORDER BY ASC ASCENDING DESC DESCENDING SKIP LIMIT " +
@@ -56,6 +57,60 @@ function bound(text: string, variable: string): { labels: string[] } | { types: 
   return found[1] === "(" ? { labels: namesIn(found[2]) } : { types: namesIn(found[2]) };
 }
 
+const AFTER_CALL = /\bCALL\s+$/i;
+
+/** Whether the query uses the name as a variable, in a pattern or after AS. */
+const isVariable = (text: string, name: string) =>
+  new RegExp(String.raw`[(\[]\s*${name}\s*[:)\]{*]|\b[Aa][Ss]\s+${name}(?![\p{L}\p{N}_])`, "u").test(text);
+
+/** Whether `name.` starts procedures or functions, such as `apoc.`, rather than a property of a variable. */
+const isNamespace = (text: string, name: string, names: SchemaNames) =>
+  !isVariable(text, name) &&
+  [...names.procedures, ...names.functions].some((c) => c.name.toLowerCase().startsWith(`${name.toLowerCase()}.`));
+
+/** Writes the name with parentheses, unless they are there, and puts the cursor inside them. */
+function applyCall(view: EditorView, completion: Completion, from: number, to: number) {
+  const insert = view.state.sliceDoc(to, to + 1) === "(" ? completion.label : `${completion.label}()`;
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + completion.label.length + 1 },
+    userEvent: "input.complete",
+    annotations: pickedCompletion.of(completion),
+  });
+}
+
+/** Offers the database's procedures after CALL, and its functions where an expression can be. */
+export function completeCallable(context: CompletionContext, names: SchemaNames | undefined): CompletionResult | null {
+  if (!names) return null;
+  const word = context.matchBefore(/[\p{L}\p{N}_.]*/u)!;
+  const typed = word.text.toLowerCase();
+  const text = context.state.sliceDoc();
+  if ([...text.slice(0, context.pos).matchAll(OPAQUE)].some((m) => m.index + m[0].length === context.pos)) return null;
+  const all = blank(text);
+  const before = all.slice(0, word.from);
+  const calling = AFTER_CALL.test(before);
+  if (!calling) {
+    if (typed.length < 2 && !context.explicit) return null; // as for keywords
+    // A label, type or parameter, or a new name after AS or YIELD.
+    if (/[:$|&!`]\s*$|\b(?:AS|YIELD)\s+$/i.test(before)) return null;
+    // A variable first in a pattern, or a map key.
+    if (!context.explicit && /(?:^|[^\p{L}\p{N}_])\s*[(\[]\s*$/u.test(before)) return null;
+    if (openBracket(before)?.char === "{" && /[{,]\s*$/.test(before)) return null;
+    const dot = word.text.indexOf(".");
+    if (dot >= 0 && isVariable(all, word.text.slice(0, dot))) return null;
+  } else if (!typed && !context.explicit) return null;
+  const callables: Callable[] = calling ? names.procedures : names.functions;
+  // Already whole: Enter then inserts a line as usual.
+  if (callables.some((c) => c.name.toLowerCase() === typed)) return null;
+  const options = callables.filter((c) => c.name.toLowerCase().startsWith(typed)).map((c): Completion => ({
+    label: c.name,
+    type: "function",
+    info: [c.signature, c.description].filter(Boolean).join("\n\n") || undefined,
+    apply: applyCall,
+  }));
+  return options.length ? { from: word.from, options, filter: false } : null;
+}
+
 /**
  * Offers the database's labels, relationship types and property names where the cursor is in a pattern or after a dot.
  * Without a hint of which node it is, a property is offered from every label.
@@ -75,6 +130,7 @@ export function completeNames(context: CompletionContext, names: SchemaNames | u
   const open = openBracket(before);
   const trimmed = before.trimEnd();
   if (dotted) {
+    if (AFTER_CALL.test(before.slice(0, dotted.index)) || isNamespace(all, dotted[1]!, names)) return null;
     const owner = bound(all, dotted[1]!);
     options = !owner ? allProperties
       : "labels" in owner ? unique(owner.labels.length ? pick(names.nodeProperties, owner.labels) : Object.values(names.nodeProperties))

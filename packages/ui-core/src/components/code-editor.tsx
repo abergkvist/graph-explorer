@@ -7,7 +7,7 @@ import { EditorState, Prec } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import type { SchemaNames } from "@graph-explorer/normalizer";
 import { tags } from "@lezer/highlight";
-import { completeKeyword, completeNames } from "../completion.ts";
+import { completeCallable, completeKeyword, completeNames } from "../completion.ts";
 
 // Colours are CSS variables, so the editor follows the theme by itself.
 const highlight = HighlightStyle.define([
@@ -76,7 +76,14 @@ export function CodeEditor({ value, onChange, onRun, onRunSelection, label, name
           // closeBracketsKeymap first: its Backspace removes an empty pair.
           keymap.of([{ key: "Tab", run: acceptCompletion }, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
           closeBrackets(),
-          autocompletion({ override: [completeKeyword, (context) => completeNames(context, handlers.current.names)], icons: false }),
+          autocompletion({
+            override: [
+              completeKeyword,
+              (context) => completeNames(context, handlers.current.names),
+              (context) => completeCallable(context, handlers.current.names),
+            ],
+            icons: false,
+          }),
           bracketMatching(),
           lineNumbers(),
           history(),

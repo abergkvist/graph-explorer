@@ -171,7 +171,7 @@ export function createServer(
   }));
 
   registerAppTool(server, "get_names", {
-    description: "Labels, relationship types and property names, for completing Cypher in the graph view's editor",
+    description: "Labels, relationship types, property names, procedures and functions, for completing Cypher in the graph view's editor",
     inputSchema: z.object({}),
     annotations: { readOnlyHint: true },
     _meta: appOnly,

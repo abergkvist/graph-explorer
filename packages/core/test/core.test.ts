@@ -2,7 +2,7 @@ import neo4j from "neo4j-driver";
 import { describe, expect, it, vi } from "vitest";
 import { cutText, type GraphResult, type Json } from "@graph-explorer/normalizer";
 import {
-  adapterFor, applyLimits, explainQuery, guardReads, queryData, readSchema, runCypher, summarize, toDriverParams,
+  adapterFor, applyLimits, explainQuery, guardReads, queryData, readNames, readSchema, runCypher, summarize, toDriverParams,
   type QueryRunner, type RunResult, type SchemaData,
 } from "../src/index.ts";
 
@@ -427,6 +427,27 @@ describe("neo4j schema", () => {
     });
     expect((await adapterFor("neo4j").readSchema(runner)).notes).toEqual([]);
     expect(queries.some((q) => q.includes("valueType"))).toBe(true);
+  });
+});
+
+describe("procedure and function names", () => {
+  it("come from the database, once per name", async () => {
+    const { runner } = schemaRunner((q) => q.startsWith("SHOW FUNCTIONS")
+      ? [["toUpper", "toUpper(input :: STRING) :: STRING", "Upper case."], ["abs", "abs(INTEGER)", ""], ["abs", "abs(FLOAT)", ""]]
+      : []);
+    const names = await readNames(runner, adapterFor("neo4j"));
+    expect(names.functions).toEqual([
+      { name: "abs", signature: "abs(INTEGER)" },
+      { name: "toUpper", signature: "toUpper(input :: STRING) :: STRING", description: "Upper case." },
+    ]);
+  });
+
+  it("are left out when the database cannot list them", async () => {
+    const { runner } = schemaRunner((q) => {
+      if (/^SHOW (PROCEDURES|FUNCTIONS)/.test(q)) throw new Error("not supported");
+      return [];
+    });
+    expect(await readNames(runner, adapterFor("neo4j"))).toMatchObject({ procedures: [], functions: [] });
   });
 });
 

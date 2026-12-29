@@ -18,5 +18,7 @@ export interface DialectAdapter {
   idExpr(variable: string): string;
   /** Converts a normalized string id to a query parameter; undefined if it cannot be an id. */
   toIdParam(id: string): unknown | undefined;
+  /** Queries returning name, signature and description; undefined if the database cannot list them. */
+  callables?: { procedures: string; functions: string };
   readSchema(runner: QueryRunner): Promise<SchemaData>;
 }
