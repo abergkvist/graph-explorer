@@ -125,6 +125,7 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
   function arrange(previous: Map<string, Position>) {
     const { nodes, edges } = data;
     graph.clear();
+    events.onNodeHover(null); // Sigma forgets the hovered node here without a leaveNode
     // A circle is only a circle if every node is placed anew.
     const kept = layout === "circular" ? new Map<string, Position>() : previous;
     const known = nodes.some((n) => kept.has(n.id));
