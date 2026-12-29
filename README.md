@@ -17,6 +17,8 @@ makes it much easier for an agent to understand [what your graph means](#tell-th
 
 ## Studio
 
+![A Cypher query for the shortest path between two stations written with completion in the studio, shown as a graph in a geographic layout, then explored node by node](https://raw.githubusercontent.com/abergkvist/graph-explorer/main/docs/studio.gif)
+
 ```bash
 npx @abergkvist/graph-explorer
 ```

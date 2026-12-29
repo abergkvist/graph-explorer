@@ -7,6 +7,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ConnectionSettings } from "../src/api.ts";
+import { createChatGpt } from "../src/server/chatgpt.ts";
 import { createConnections, type Connections } from "../src/server/connections.ts";
 import { createHttpServer } from "../src/server/http.ts";
 import { studioRoutes } from "../src/server/routes.ts";
@@ -54,7 +55,7 @@ beforeAll(async () => {
   const secrets = createSecrets(() => Promise.reject(new Error("none")));
   connections = createConnections(store, secrets);
   const env = {};
-  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, env, makeModel: async () => scriptedAgent() }) });
+  server = createHttpServer({ token, html: () => "", routes: studioRoutes(connections, store, { secrets, chatgpt: createChatGpt({ store, secrets }), env, makeModel: async () => scriptedAgent() }) });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
 });
