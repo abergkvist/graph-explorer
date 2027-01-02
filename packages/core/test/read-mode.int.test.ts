@@ -5,13 +5,13 @@ import { explainQuery } from "../src/explain.ts";
 import { createRunner } from "../src/runner.ts";
 
 const targets = [
-  { name: "neo4j", uri: "bolt://localhost:7687", user: "neo4j", password: "graphexplorer", database: undefined, rejectsWrites: true },
-  { name: "memgraph", uri: "bolt://localhost:7688", user: "", password: "", database: undefined, rejectsWrites: true },
-  { name: "arcadedb", uri: "bolt://localhost:7692", user: "root", password: "graphexplorer", database: "graph", rejectsWrites: false },
+  { name: "neo4j", uri: "bolt://localhost:7687", user: "neo4j", password: "graphexplorer", database: undefined },
+  { name: "memgraph", uri: "bolt://localhost:7688", user: "", password: "", database: undefined },
+  { name: "arcadedb", uri: "bolt://localhost:7692", user: "root", password: "graphexplorer", database: "graph" },
 ] as const;
 const COUNT = "MATCH (n:ReadModeProbe) RETURN count(n) AS c";
 
-describe.each(targets)("$name", ({ name, uri, user, password, database, rejectsWrites }) => {
+describe.each(targets)("$name", ({ name, uri, user, password, database }) => {
   const auth = neo4j.auth.basic(user, password);
   const driver = neo4j.driver(uri, auth);
 
@@ -37,8 +37,7 @@ describe.each(targets)("$name", ({ name, uri, user, password, database, rejectsW
     const s = driver.session({ database, defaultAccessMode: neo4j.session.READ });
     const tx = s.beginTransaction();
     const write = tx.run("CREATE (:ReadModeProbe)").then((r) => r.records);
-    if (rejectsWrites) await expect(write).rejects.toThrow();
-    else await write;
+    await expect(write).rejects.toThrow();
     await tx.rollback().catch(() => {});
     await s.close();
     expect(await count()).toBe(0);

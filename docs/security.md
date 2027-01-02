@@ -4,8 +4,8 @@
 
 - The server is **read-only by default**. It checks every query before sending it and relies on the
   database to enforce read mode as well.
-- **ArcadeDB does not enforce it:** schema changes are kept even in read mode (tested: 26.10.2), so
-  there the check before sending is what stops them. Use it only with data you can restore.
+- **ArcadeDB enforces it from 26.12.1.** Older versions keep schema changes even in read mode, see
+  [ArcadeDB](#arcadedb).
 - Query results are [sent to the language model](#what-is-sent-to-the-model).
 
 ## Read-only by default
@@ -25,7 +25,7 @@ clause (`set`) can be rejected; write it in backticks. The transaction rules bel
 the check.
 
 Over BOLT, the server runs every query in a read-mode transaction that is always rolled back, so the
-database itself rejects writes. ArcadeDB is an exception, see below. The rest of this section is
+database itself rejects writes. Older versions of ArcadeDB are an exception, see below. The rest of this section is
 about databases over BOLT, except [What is sent to the model](#what-is-sent-to-the-model) and
 [Studio](#studio).
 
@@ -34,10 +34,12 @@ Memgraph ignores read mode for auto-commit queries. The server uses them only fo
 
 ## ArcadeDB
 
-ArcadeDB (tested: 26.10.2) does not reject writes in read mode. Changes to data are rolled back,
-but without an error, so the answer can look as if something was written. **Schema changes are
-kept**, such as indexes, constraints and new empty types. The check before sending is what stops
-schema changes there.
+ArcadeDB 26.12.1 rejects writes and schema changes in read mode (tested: indexes and constraints).
+
+Older versions (tested: 26.10.2) do not. Changes to data are rolled back, but without an error, so
+the answer can look as if something was written. **Schema changes are kept**, such as indexes,
+constraints and new empty types. There the check before sending is what stops schema changes, so
+upgrade, or use it only with data you can restore.
 
 ## Write mode
 

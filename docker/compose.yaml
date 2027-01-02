@@ -23,7 +23,7 @@ services:
       retries: 30
 
   arcadedb:
-    image: arcadedata/arcadedb:26.10.2
+    image: arcadedata/arcadedb:26.12.1
     ports: ["127.0.0.1:7692:7687", "127.0.0.1:2480:2480"]
     environment:
       JAVA_OPTS: >-

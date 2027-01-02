@@ -105,8 +105,8 @@ MCP server let the model read it before it writes Cypher. [How to set it up](htt
 ## Security
 
 - **Read-only by default.** Queries that write are refused before they reach the database, unless you allow writes.
-- **ArcadeDB does not enforce read mode itself,** so there this check is what stops schema changes. Use it
-  only with data you can restore.
+- **ArcadeDB older than 26.12.1 does not enforce read mode itself,** so there this check is what stops schema
+  changes. Upgrade, or use it only with data you can restore.
 - **Data goes to your AI provider.** The model gets the schema with example values and the results of the queries it runs. With
   Ollama, it stays on your computer.
 - **Passwords, API keys and the ChatGPT sign-in** in the studio are kept in memory, or in the system keychain if you choose.
