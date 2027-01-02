@@ -107,6 +107,16 @@ describe("radial layout", () => {
     const gap = Math.hypot(p.get("n0")!.x - p.get("n1")!.x, p.get("n0")!.y - p.get("n1")!.y);
     expect(gap).toBeGreaterThan(25);
   });
+  it("keeps nodes apart when one branch is much larger than the others", () => {
+    const names = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
+    const near = names("n", 20);
+    const far = names("f", 100);
+    const all = ["hub", "big", ...near, ...far].map((id) => node(id));
+    const links = [...["big", ...near].map((id) => edge("hub", id)), ...far.map((id) => edge("big", id))];
+    const p = [...LAYOUTS.radial.positions(all, links, { kept: new Map(), center: "hub" }).values()];
+    const closest = Math.min(...p.flatMap((a, i) => p.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+    expect(closest).toBeGreaterThan(25);
+  });
 });
 
 describe("hierarchy layout", () => {
@@ -116,6 +126,11 @@ describe("hierarchy layout", () => {
     const p = LAYOUTS.hierarchy.positions(nodes, [edge("a", "b"), edge("b", "c")], { kept: new Map() });
     expect(p.get("a")!.y).toBeGreaterThan(p.get("b")!.y);
     expect(p.get("b")!.y).toBeGreaterThan(p.get("c")!.y);
+  });
+  it("is not offered for graphs so dense that it would freeze the page", () => {
+    const edges = (count: number) => Array.from({ length: count }, () => edge("a", "b"));
+    expect(LAYOUTS.hierarchy.available!(nodes, edges(1000))).toBe(true);
+    expect(LAYOUTS.hierarchy.available!(nodes, edges(1001))).toBe(false);
   });
   it("places every node despite a cycle, a self-loop and a parallel edge", () => {
     const edges = [edge("a", "b"), edge("b", "c"), edge("c", "a"), edge("a", "a"), { ...edge("a", "b"), id: "again" }];

@@ -54,8 +54,9 @@ export function GraphCanvas({ result, theme, selected, onSelect, onExpand, highl
   useEffect(() => renderer.current?.setTheme(theme), [theme]);
   // The selection goes first: a radial layout of a new result must not centre on the previous one.
   useEffect(() => renderer.current?.setSelected(selected), [selected]);
-  useEffect(() => renderer.current?.setGraph(result), [result]);
+  // So does the layout: when a result forces another one, it must not first be drawn in the old.
   useEffect(() => renderer.current?.setLayout(layout), [layout]);
+  useEffect(() => renderer.current?.setGraph(result), [result]);
   useEffect(() => renderer.current?.setHighlight(highlight), [highlight]);
   useEffect(() => renderer.current?.setHiddenLabels(hidden), [hidden]);
   useEffect(() => renderer.current?.setCaptions(captions), [captions]);

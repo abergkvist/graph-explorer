@@ -23,8 +23,8 @@ interface Props {
 
 /** Search, the legend (which doubles as the label filter) and the layout. */
 export function Toolbar({ result, theme, query, onQuery, matches, hidden, onToggle, layout, onLayout }: Props) {
-  // Some layouts need something in the data, such as coordinates.
-  const layouts = (Object.keys(LAYOUTS) as LayoutName[]).filter((name) => LAYOUTS[name].available?.(result.nodes) ?? true);
+  // Some layouts do not suit every result: no coordinates, or too many edges.
+  const layouts = (Object.keys(LAYOUTS) as LayoutName[]).filter((name) => LAYOUTS[name].available?.(result.nodes, result.edges) ?? true);
   const legend = useMemo(() => [...labelStyles(result.nodes.flatMap((n) => n.labels.slice(0, 1)))], [result]);
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 pt-2">

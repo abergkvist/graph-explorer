@@ -65,8 +65,9 @@ export function ResultView({ result: given, theme, expandNode, onSelect, onCapti
     setExpansion({});
     setSearch("");
     if (!given.table.columns.length) setTab("graph");
-    if (!(LAYOUTS[layout].available?.(given.nodes) ?? true)) setLayout("force");
   }
+  // A new result, or an expand, may be one the chosen layout cannot draw.
+  if (!(LAYOUTS[layout].available?.(result.nodes, result.edges) ?? true)) setLayout("force");
   const current = useRef(given);
   current.current = given;
   // The server still remembers a node from the earlier result.

@@ -49,7 +49,7 @@ interface Layout {
 | Menu order | `keepsPositions` | `available` |
 |---|---|---|
 | Force (default) | yes | |
-| Hierarchy | no | |
+| Hierarchy | no | at most 1,000 edges |
 | Radial | no | |
 | Circular | no | |
 | Geographic | yes | at least two nodes with coordinates |
@@ -63,7 +63,7 @@ same settings. When `kept` holds any of the nodes, Force places only the new one
 `expansionPositions`) without running the forces.
 
 The toolbar filters the menu with `available`. `result-view.tsx` uses the same check to fall back to
-Force when a new result cannot use the chosen layout.
+Force when a new result, or an expand, cannot use the chosen layout.
 
 ### Hierarchy
 
@@ -95,7 +95,8 @@ Force when a new result cannot use the chosen layout.
 
 - Only node positions are taken from Dagre. Edges are drawn as today, so a long edge can pass behind a node.
 - Nodes without edges end up side by side in the top row of Hierarchy, which can get wide.
-- Layouts run on the main thread.
+- Layouts run on the main thread. Dagre takes seconds near 1,000 edges and far longer above, which is
+  why Hierarchy is not offered there.
 
 ## Testing
 

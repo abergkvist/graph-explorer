@@ -18,7 +18,7 @@ export interface Layout {
   keepsPositions: boolean;
   positions(nodes: GraphNode[], edges: GraphEdge[], context: LayoutContext): Map<string, Position>;
   /** Left out of the menu when false. */
-  available?(nodes: GraphNode[]): boolean;
+  available?(nodes: GraphNode[], edges: GraphEdge[]): boolean;
 }
 
 /** lat/lon, latitude/longitude, or any property holding a WGS 84 point. */
@@ -244,18 +244,11 @@ export function radialPositions(nodes: GraphNode[], edges: GraphEdge[], { center
     leaves.set(id, children.get(id)!.reduce((sum, child) => sum + leaves.get(child)!, 0) || 1);
   }
 
-  const rings: number[] = [];
-  for (const id of order) rings[depth.get(id)!] = (rings[depth.get(id)!] ?? 0) + 1;
-  const wider = (inner: number, count: number) => Math.max(inner + RING_GAP, (count * NODE_ROOM) / (2 * Math.PI));
-  const radii = [0];
-  for (const count of rings.slice(1)) radii.push(wider(radii.at(-1)!, count));
-
-  const place = (id: string, radius: number, angle: number) =>
-    positions.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
   const sectors = new Map([[root, { from: 0, width: 2 * Math.PI }]]);
+  const rings: { id: string; angle: number }[][] = [];
   for (const id of order) {
     const { from, width } = sectors.get(id)!;
-    place(id, radii[depth.get(id)!]!, from + width / 2);
+    (rings[depth.get(id)!] ??= []).push({ id, angle: from + width / 2 });
     let next = from;
     for (const child of children.get(id)!) {
       const share = (width * leaves.get(child)!) / leaves.get(id)!;
@@ -264,8 +257,21 @@ export function radialPositions(nodes: GraphNode[], edges: GraphEdge[], { center
     }
   }
 
+  const wider = (inner: number, count: number) => Math.max(inner + RING_GAP, (count * NODE_ROOM) / (2 * Math.PI));
+  const place = (id: string, radius: number, angle: number) =>
+    positions.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+  place(root, 0, 0);
+  let radius = 0;
+  for (const ring of rings.slice(1)) {
+    // A large branch squeezes its siblings, so the closest two on a ring decide how wide it must be.
+    const angles = ring.map((n) => n.angle).sort((a, b) => a - b);
+    const closest = Math.min(...angles.map((angle, i) => (angles[i + 1] ?? angles[0]! + 2 * Math.PI) - angle));
+    radius = Math.max(radius + RING_GAP, NODE_ROOM / closest);
+    for (const { id, angle } of ring) place(id, radius, angle);
+  }
+
   const unreached = nodes.filter((n) => !depth.has(n.id));
-  const outer = wider(radii.at(-1)!, unreached.length);
+  const outer = wider(radius, unreached.length);
   unreached.forEach((n, i) => place(n.id, outer, (2 * Math.PI * i) / unreached.length));
   return positions;
 }
@@ -287,10 +293,18 @@ export function hierarchyPositions(nodes: GraphNode[], edges: GraphEdge[]): Map<
   );
 }
 
+/** Above this Dagre blocks the page for many seconds: it is synchronous and grows steeply with edges. */
+const HIERARCHY_MAX_EDGES = 1000;
+
 /** In menu order. */
 export const LAYOUTS: Record<LayoutName, Layout> = {
   force: { label: "Force", keepsPositions: true, positions: forcePositions },
-  hierarchy: { label: "Hierarchy", keepsPositions: false, positions: hierarchyPositions },
+  hierarchy: {
+    label: "Hierarchy",
+    keepsPositions: false,
+    positions: hierarchyPositions,
+    available: (_, edges) => edges.length <= HIERARCHY_MAX_EDGES,
+  },
   radial: { label: "Radial", keepsPositions: false, positions: radialPositions },
   circular: { label: "Circular", keepsPositions: false, positions: circularPositions },
   geographic: { label: "Geographic", keepsPositions: true, positions: geographicPositions, available: hasCoordinates },
