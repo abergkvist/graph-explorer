@@ -79,3 +79,32 @@ describe("layout registry", () => {
     expect([...p.keys()]).toEqual(["b"]);
   });
 });
+
+describe("radial layout", () => {
+  const radius = (p: { x: number; y: number }) => Math.hypot(p.x, p.y);
+  const nodes = ["a", "b", "c", "d", "alone"].map((id) => node(id));
+  // b is the most connected; a self-loop and a parallel edge must not disturb anything.
+  const edges = [edge("a", "b"), edge("c", "b"), edge("c", "d"), edge("b", "b"), { ...edge("a", "b"), id: "again" }];
+
+  it("puts the selected node in the middle and the rest on rings by distance", () => {
+    const p = LAYOUTS.radial.positions(nodes, edges, { kept: new Map(), center: "a" });
+    expect(p.size).toBe(5);
+    const [a, b, c, d, alone] = nodes.map((n) => radius(p.get(n.id)!));
+    expect(a).toBe(0);
+    expect(b).toBeGreaterThan(0);
+    expect(c).toBeGreaterThan(b!);
+    expect(d).toBeGreaterThan(c!);
+    expect(alone).toBeGreaterThan(d!);
+  });
+  it("centres on the most connected node without a selection in the graph", () => {
+    for (const center of [undefined, "gone"]) {
+      expect(radius(LAYOUTS.radial.positions(nodes, edges, { kept: new Map(), center }).get("b")!)).toBe(0);
+    }
+  });
+  it("widens a ring that holds many nodes", () => {
+    const leaves = Array.from({ length: 200 }, (_, i) => node(`n${i}`));
+    const p = LAYOUTS.radial.positions([node("hub"), ...leaves], leaves.map((n) => edge("hub", n.id)), { kept: new Map() });
+    const gap = Math.hypot(p.get("n0")!.x - p.get("n1")!.x, p.get("n0")!.y - p.get("n1")!.y);
+    expect(gap).toBeGreaterThan(25);
+  });
+});
