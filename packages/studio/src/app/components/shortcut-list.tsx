@@ -3,8 +3,7 @@ import { isMacPlatform, keyLabels } from "../shortcuts.ts";
 
 const keys = keyLabels(isMacPlatform());
 const ROWS: [string, string][] = [
-  [keys.run, "Run the draft (in the editor)"],
-  [keys.runSelection, "Run the selection, or the draft if nothing is selected"],
+  [keys.run, "Run the selection, or the draft if nothing is selected (in the editor)"],
   [keys.newTab, "New tab on the active connection, focus in its editor"],
   [keys.closeTab, "Close the active tab"],
   [keys.tabs, "Go to tab 1–9, focus in its editor"],

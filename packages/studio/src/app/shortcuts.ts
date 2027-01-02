@@ -21,7 +21,6 @@ export function shortcutFor(event: KeyEvent, mac: boolean): Shortcut | undefined
 export function keyLabels(mac: boolean) {
   return {
     run: mac ? "⌘↵" : "Ctrl+Enter",
-    runSelection: mac ? "⇧⌘↵" : "Shift+Ctrl+Enter",
     newTab: mac ? "⌥N" : "Alt+N",
     closeTab: mac ? "⌥W" : "Alt+W",
     tab: (n: number) => (mac ? `⌃${n}` : `Alt+${n}`),

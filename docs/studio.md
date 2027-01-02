@@ -17,8 +17,7 @@ in that file, see [Security](security.md#studio).
 
 | macOS | Windows, Linux | Does |
 |---|---|---|
-| ⌘↵ | Ctrl+Enter | Run the draft (in the editor) |
-| ⇧⌘↵ | Shift+Ctrl+Enter | Run the selection, or the draft if nothing is selected |
+| ⌘↵ | Ctrl+Enter | Run the selection, or the draft if nothing is selected (in the editor) |
 | ⌥N | Alt+N | New tab on the active connection, focus in its editor |
 | ⌥W | Alt+W | Close the active tab |
 | ⌃1 … ⌃9 | Alt+1 … Alt+9 | Go to tab 1–9, focus in its editor |

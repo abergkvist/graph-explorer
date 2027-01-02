@@ -34,8 +34,6 @@ interface Props {
   onChange(value: string): void;
   /** Mod-Enter */
   onRun(): void;
-  /** Shift-Mod-Enter, with the main selection's text, or the whole document when nothing is selected. */
-  onRunSelection?(text: string): void;
   label: string;
   /** Database names to complete; none until they are read. */
   names?: SchemaNames;
@@ -43,12 +41,12 @@ interface Props {
   onSelectionChange?(text: string): void;
 }
 
-export function CodeEditor({ value, onChange, onRun, onRunSelection, label, names, onSelectionChange }: Props) {
+export function CodeEditor({ value, onChange, onRun, label, names, onSelectionChange }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>(null);
   // The editor is created once; it calls whatever handlers are current.
-  const handlers = useRef({ onChange, onRun, onRunSelection, names, onSelectionChange });
-  handlers.current = { onChange, onRun, onRunSelection, names, onSelectionChange };
+  const handlers = useRef({ onChange, onRun, names, onSelectionChange });
+  handlers.current = { onChange, onRun, names, onSelectionChange };
   const selected = useRef("");
 
   useEffect(() => {
@@ -61,16 +59,6 @@ export function CodeEditor({ value, onChange, onRun, onRunSelection, label, name
           Prec.highest(
             keymap.of([
               { key: "Mod-Enter", run: () => (handlers.current.onRun(), true) },
-              {
-                key: "Shift-Mod-Enter",
-                run: ({ state }) => {
-                  const run = handlers.current.onRunSelection;
-                  if (!run) return false;
-                  const { from, to } = state.selection.main;
-                  run(from === to ? state.doc.toString() : state.sliceDoc(from, to));
-                  return true;
-                },
-              },
             ]),
           ),
           // closeBracketsKeymap first: its Backspace removes an empty pair.
