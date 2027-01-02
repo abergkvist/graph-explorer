@@ -151,6 +151,9 @@ export function QueryTab({
     [],
   );
 
+  // What Run and Plan act on.
+  const target = () => (selection.current.trim() ? selection.current : tab.draft);
+
   const split = useDefaultLayout({ id: "studio.split", storage: splitStorage });
 
   return (
@@ -162,8 +165,7 @@ export function QueryTab({
             <CodeEditor
               value={tab.draft}
               onChange={onEdit}
-              onRun={() => onRun(tab.draft)}
-              onRunSelection={onRun}
+              onRun={() => onRun(target())}
               label="Query"
               names={names}
               onSelectionChange={(text) => {
@@ -192,7 +194,7 @@ export function QueryTab({
             {onPlan && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={!tab.draft.trim()} onClick={() => onPlan(selection.current.trim() ? selection.current : tab.draft)}>
+                  <Button size="sm" variant="outline" disabled={!tab.draft.trim()} onClick={() => onPlan(target())}>
                     <ListTree />
                     Plan
                   </Button>
@@ -203,7 +205,7 @@ export function QueryTab({
             <SaveButton tab={tab} connection={connection} onSaved={onSaved} />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant={write ? "destructive" : "default"} disabled={busy || !tab.draft.trim()} onClick={() => onRun(tab.draft)}>
+                <Button size="sm" variant={write ? "destructive" : "default"} disabled={busy || !tab.draft.trim()} onClick={() => onRun(target())}>
                   {busy ? (
                     <>
                       <Spinner />
@@ -215,7 +217,7 @@ export function QueryTab({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                Run the draft <Kbd>{keys.run}</Kbd> · the selection <Kbd>{keys.runSelection}</Kbd>
+                Run the selection, or the draft <Kbd>{keys.run}</Kbd>
               </TooltipContent>
             </Tooltip>
           </div>
