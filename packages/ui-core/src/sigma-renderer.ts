@@ -1,10 +1,9 @@
 // The only file that knows about Sigma.
 import { MultiDirectedGraph } from "graphology";
-import forceAtlas2 from "graphology-layout-forceatlas2";
 import Sigma from "sigma";
 import { extremityArrow, pathCurved, pathLine, pathLoop, sdfCircle, sdfDiamond, sdfSquare, sdfTriangle } from "sigma/rendering";
 import type { GraphResult } from "@graph-explorer/normalizer";
-import { circularPositions, expansionPositions, geographicPositions, type LayoutName, type Position } from "./layouts.ts";
+import { LAYOUTS, type LayoutName, type Position } from "./layouts.ts";
 import { labelStyles, nodeName, selectionFocus, type Captions, type Selection } from "./model.ts";
 import { PALETTE, type Theme } from "./palette.ts";
 import { nodeSize, zoomSizeRatio } from "./sizing.ts";
@@ -126,34 +125,12 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
     const { nodes, edges } = data;
     graph.clear();
     events.onNodeHover(null); // Sigma forgets the hovered node here without a leaveNode
-    // A circle is only a circle if every node is placed anew.
-    const kept = layout === "circular" ? new Map<string, Position>() : previous;
-    const known = nodes.some((n) => kept.has(n.id));
-    const target =
-      layout === "geographic" ? geographicPositions(nodes, edges)
-      : layout === "circular" ? circularPositions(nodes, edges)
-      : known ? expansionPositions(nodes, edges, kept)
-      : undefined;
+    const { keepsPositions, positions } = LAYOUTS[layout];
+    const kept = keepsPositions ? previous : new Map<string, Position>();
+    const target = positions(nodes, edges, { kept, center: selected?.kind === "node" ? selected.id : undefined });
 
-    nodes.forEach((node, i) => {
-      // Without a target (a first force layout) start on a circle and let the forces sort it out.
-      const angle = (2 * Math.PI * i) / nodes.length;
-      const start = kept.get(node.id) ?? target?.get(node.id) ?? { x: Math.cos(angle) * 100, y: Math.sin(angle) * 100 };
-      graph.addNode(node.id, { ...start });
-    });
+    for (const { id } of nodes) graph.addNode(id, { ...(kept.get(id) ?? target.get(id)) });
     for (const edge of edges) graph.addDirectedEdgeWithKey(edge.id, edge.source, edge.target, {});
-
-    // An expand only places the new nodes; running the forces again would pull them back in.
-    if (layout === "force" && !known && graph.order > 1) {
-      // Strong gravity holds unconnected parts together: they would otherwise drift so far apart that each
-      // one shrinks to a dot. Many slow iterations untangle sparse networks. Above 300 nodes the
-      // Barnes-Hut approximation keeps it fast.
-      const large = graph.order > 300;
-      forceAtlas2.assign(graph, {
-        iterations: large ? 1200 : 3000,
-        settings: { adjustSizes: false, gravity: 0.5, strongGravityMode: true, scalingRatio: 10, slowDown: 2, barnesHutOptimize: large },
-      });
-    }
     paint();
   }
 
@@ -162,8 +139,8 @@ export const createSigmaRenderer: CreateRenderer = (el, events) => {
       const previous = currentPositions();
       data = next;
       arrange(previous);
-      // A new graph is shown whole; an expand keeps the view where it is.
-      if (!next.nodes.some((n) => previous.has(n.id))) void sigma.getCamera().reset();
+      // A new or rearranged graph is shown whole; an expand that only adds nodes keeps the view where it is.
+      if (!LAYOUTS[layout].keepsPositions || !next.nodes.some((n) => previous.has(n.id))) void sigma.getCamera().reset();
     },
     setLayout(next) {
       if (next === layout) return;

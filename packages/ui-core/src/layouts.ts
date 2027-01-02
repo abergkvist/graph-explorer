@@ -1,9 +1,25 @@
-// Deterministic layouts. The force layout lives in the renderer, since it works on the drawn graph.
+// Every layout, as pure functions from a graph to positions. LAYOUTS at the bottom describes them.
+import { Graph, layout } from "@dagrejs/dagre";
+import { MultiDirectedGraph } from "graphology";
+import forceAtlas2 from "graphology-layout-forceatlas2";
 import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
 
-export const LAYOUTS = { force: "Force", geographic: "Geographic", circular: "Circular" } as const;
-export type LayoutName = keyof typeof LAYOUTS;
+export type LayoutName = "force" | "hierarchy" | "radial" | "circular" | "geographic";
 export interface Position { x: number; y: number }
+export interface LayoutContext {
+  /** Nodes that stay where they are. */
+  kept: Map<string, Position>;
+  /** The selected node. */
+  center?: string;
+}
+export interface Layout {
+  label: string;
+  /** Whether nodes already drawn stay where they are when the graph changes, e.g. on expand. */
+  keepsPositions: boolean;
+  positions(nodes: GraphNode[], edges: GraphEdge[], context: LayoutContext): Map<string, Position>;
+  /** Left out of the menu when false. */
+  available?(nodes: GraphNode[], edges: GraphEdge[]): boolean;
+}
 
 /** lat/lon, latitude/longitude, or any property holding a WGS 84 point. */
 function coordinates({ props }: GraphNode): { lat: number; lon: number } | undefined {
@@ -167,3 +183,129 @@ export function circularPositions(nodes: GraphNode[], edges: GraphEdge[]): Map<s
     }),
   );
 }
+
+/** ForceAtlas2. Placed nodes stay: new ones are fanned out, as running the forces again would pull them back in. */
+export function forcePositions(nodes: GraphNode[], edges: GraphEdge[], { kept }: LayoutContext): Map<string, Position> {
+  if (nodes.some((n) => kept.has(n.id))) return expansionPositions(nodes, edges, kept);
+
+  // Start on a circle and let the forces sort it out.
+  const graph = new MultiDirectedGraph();
+  nodes.forEach(({ id }, i) => {
+    const angle = (2 * Math.PI * i) / nodes.length;
+    graph.addNode(id, { x: Math.cos(angle) * 100, y: Math.sin(angle) * 100 });
+  });
+  for (const edge of edges) graph.addDirectedEdgeWithKey(edge.id, edge.source, edge.target);
+  if (graph.order <= 1) return new Map(graph.mapNodes((id, a) => [id, { x: a.x as number, y: a.y as number }]));
+
+  // Strong gravity holds unconnected parts together: they would otherwise drift so far apart that each
+  // one shrinks to a dot. Many slow iterations untangle sparse networks. Above 300 nodes the
+  // Barnes-Hut approximation keeps it fast.
+  const large = graph.order > 300;
+  return new Map(
+    Object.entries(
+      forceAtlas2(graph, {
+        iterations: large ? 1200 : 3000,
+        settings: { adjustSizes: false, gravity: 0.5, strongGravityMode: true, scalingRatio: 10, slowDown: 2, barnesHutOptimize: large },
+      }),
+    ) as [string, Position][],
+  );
+}
+
+const RING_GAP = 100;
+/** Room for one node along a ring. */
+const NODE_ROOM = 30;
+
+/**
+ * The center in the middle and the others on rings by their number of steps from it, ignoring
+ * direction. Every branch gets a sector in proportion to its leaves, so children sit by their parent.
+ */
+export function radialPositions(nodes: GraphNode[], edges: GraphEdge[], { center }: LayoutContext): Map<string, Position> {
+  const positions = new Map<string, Position>();
+  if (!nodes.length) return positions;
+  const links = new Map(
+    [...neighbours(nodes, edges)].map(([id, around]) => [id, [...new Set(around)].filter((other) => other !== id)]),
+  );
+  const root = center !== undefined && links.has(center)
+    ? center
+    : nodes.reduce((best, n) => (links.get(n.id)!.length > links.get(best)!.length ? n.id : best), nodes[0]!.id);
+
+  // Breadth first: `order` grows while it is walked.
+  const order = [root];
+  const depth = new Map([[root, 0]]);
+  const children = new Map<string, string[]>();
+  for (const id of order) {
+    const found = links.get(id)!.filter((other) => !depth.has(other));
+    for (const other of found) depth.set(other, depth.get(id)! + 1);
+    children.set(id, found);
+    order.push(...found);
+  }
+  const leaves = new Map<string, number>();
+  for (const id of [...order].reverse()) {
+    leaves.set(id, children.get(id)!.reduce((sum, child) => sum + leaves.get(child)!, 0) || 1);
+  }
+
+  const sectors = new Map([[root, { from: 0, width: 2 * Math.PI }]]);
+  const rings: { id: string; angle: number }[][] = [];
+  for (const id of order) {
+    const { from, width } = sectors.get(id)!;
+    (rings[depth.get(id)!] ??= []).push({ id, angle: from + width / 2 });
+    let next = from;
+    for (const child of children.get(id)!) {
+      const share = (width * leaves.get(child)!) / leaves.get(id)!;
+      sectors.set(child, { from: next, width: share });
+      next += share;
+    }
+  }
+
+  const wider = (inner: number, count: number) => Math.max(inner + RING_GAP, (count * NODE_ROOM) / (2 * Math.PI));
+  const place = (id: string, radius: number, angle: number) =>
+    positions.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+  place(root, 0, 0);
+  let radius = 0;
+  for (const ring of rings.slice(1)) {
+    // A large branch squeezes its siblings, so the closest two on a ring decide how wide it must be.
+    const angles = ring.map((n) => n.angle).sort((a, b) => a - b);
+    const closest = Math.min(...angles.map((angle, i) => (angles[i + 1] ?? angles[0]! + 2 * Math.PI) - angle));
+    radius = Math.max(radius + RING_GAP, NODE_ROOM / closest);
+    for (const { id, angle } of ring) place(id, radius, angle);
+  }
+
+  const unreached = nodes.filter((n) => !depth.has(n.id));
+  const outer = wider(radius, unreached.length);
+  unreached.forEach((n, i) => place(n.id, outer, (2 * Math.PI * i) / unreached.length));
+  return positions;
+}
+
+/** Layers from top to bottom along the direction of the edges, with few crossings. */
+export function hierarchyPositions(nodes: GraphNode[], edges: GraphEdge[]): Map<string, Position> {
+  const graph = new Graph();
+  graph.setGraph({ rankdir: "TB", nodesep: 50, ranksep: 100 });
+  for (const { id } of nodes) graph.setNode(id, { width: 80, height: 30 });
+  // Parallel edges count once here, and a self-loop says nothing about the order.
+  for (const { source, target } of edges) if (source !== target) graph.setEdge(source, target, {});
+  layout(graph);
+  // Dagre's y axis points down, Sigma's up.
+  return new Map(
+    nodes.map(({ id }) => {
+      const { x, y } = graph.node(id) as Position;
+      return [id, { x, y: -y }];
+    }),
+  );
+}
+
+/** Above this Dagre blocks the page for many seconds: it is synchronous and grows steeply with edges. */
+const HIERARCHY_MAX_EDGES = 1000;
+
+/** In menu order. */
+export const LAYOUTS: Record<LayoutName, Layout> = {
+  force: { label: "Force", keepsPositions: true, positions: forcePositions },
+  hierarchy: {
+    label: "Hierarchy",
+    keepsPositions: false,
+    positions: hierarchyPositions,
+    available: (_, edges) => edges.length <= HIERARCHY_MAX_EDGES,
+  },
+  radial: { label: "Radial", keepsPositions: false, positions: radialPositions },
+  circular: { label: "Circular", keepsPositions: false, positions: circularPositions },
+  geographic: { label: "Geographic", keepsPositions: true, positions: geographicPositions, available: hasCoordinates },
+};

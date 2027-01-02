@@ -26,8 +26,8 @@ npx @abergkvist/graph-explorer
 This needs Node 22 or later, and opens the studio in your browser. Add a connection and start querying:
 
 - **Write Cypher** with completion of keywords, labels, relationship types and properties from your own graph.
-- **See the result** as a graph or a table. Expand nodes, search, filter by label and choose a layout, including a
-  geographic one.
+- **See the result** as a graph or a table. Expand nodes, search, filter by label and choose between force,
+  hierarchy, radial, circular and geographic layouts.
 - **Work with several databases**, in tabs, with a schema browser, history and saved queries.
 - **Ask the assistant** in plain language. It reads the schema, explores with read-only queries and gives you the Cypher
   it used. It can also explain errors and query plans.
