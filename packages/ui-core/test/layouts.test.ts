@@ -108,3 +108,19 @@ describe("radial layout", () => {
     expect(gap).toBeGreaterThan(25);
   });
 });
+
+describe("hierarchy layout", () => {
+  const nodes = ["a", "b", "c"].map((id) => node(id));
+
+  it("runs a chain from top to bottom", () => {
+    const p = LAYOUTS.hierarchy.positions(nodes, [edge("a", "b"), edge("b", "c")], { kept: new Map() });
+    expect(p.get("a")!.y).toBeGreaterThan(p.get("b")!.y);
+    expect(p.get("b")!.y).toBeGreaterThan(p.get("c")!.y);
+  });
+  it("places every node despite a cycle, a self-loop and a parallel edge", () => {
+    const edges = [edge("a", "b"), edge("b", "c"), edge("c", "a"), edge("a", "a"), { ...edge("a", "b"), id: "again" }];
+    const p = LAYOUTS.hierarchy.positions(nodes, edges, { kept: new Map() });
+    expect(p.size).toBe(3);
+    for (const q of p.values()) expect(Number.isFinite(q.x) && Number.isFinite(q.y)).toBe(true);
+  });
+});

@@ -1,9 +1,10 @@
 // Every layout, as pure functions from a graph to positions. LAYOUTS at the bottom describes them.
+import { Graph, layout } from "@dagrejs/dagre";
 import { MultiDirectedGraph } from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
 
-export type LayoutName = "force" | "radial" | "circular" | "geographic";
+export type LayoutName = "force" | "hierarchy" | "radial" | "circular" | "geographic";
 export interface Position { x: number; y: number }
 export interface LayoutContext {
   /** Nodes that stay where they are. */
@@ -269,9 +270,27 @@ export function radialPositions(nodes: GraphNode[], edges: GraphEdge[], { center
   return positions;
 }
 
+/** Layers from top to bottom along the direction of the edges, with few crossings. */
+export function hierarchyPositions(nodes: GraphNode[], edges: GraphEdge[]): Map<string, Position> {
+  const graph = new Graph();
+  graph.setGraph({ rankdir: "TB", nodesep: 50, ranksep: 100 });
+  for (const { id } of nodes) graph.setNode(id, { width: 80, height: 30 });
+  // Parallel edges count once here, and a self-loop says nothing about the order.
+  for (const { source, target } of edges) if (source !== target) graph.setEdge(source, target, {});
+  layout(graph);
+  // Dagre's y axis points down, Sigma's up.
+  return new Map(
+    nodes.map(({ id }) => {
+      const { x, y } = graph.node(id) as Position;
+      return [id, { x, y: -y }];
+    }),
+  );
+}
+
 /** In menu order. */
 export const LAYOUTS: Record<LayoutName, Layout> = {
   force: { label: "Force", keepsPositions: true, positions: forcePositions },
+  hierarchy: { label: "Hierarchy", keepsPositions: false, positions: hierarchyPositions },
   radial: { label: "Radial", keepsPositions: false, positions: radialPositions },
   circular: { label: "Circular", keepsPositions: false, positions: circularPositions },
   geographic: { label: "Geographic", keepsPositions: true, positions: geographicPositions, available: hasCoordinates },
