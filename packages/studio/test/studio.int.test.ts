@@ -109,6 +109,13 @@ describe.each(targets)("$name", ({ name, settings, password }) => {
     expect(res.json.meta.dialect).toBe(name);
   });
 
+  // Memgraph lists procedures only.
+  it("lists the database's procedures for completion", async () => {
+    const res = await call("GET", `/api/connections/${id}/names`);
+    expect(res.status).toBe(200);
+    expect(res.json.procedures.length).toBeGreaterThan(0);
+  });
+
   it("stops a write on a read connection before the database sees it", async () => {
     const res = await query("CREATE (:StudioProbe)");
     expect(res.status).toBe(422);
