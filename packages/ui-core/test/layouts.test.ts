@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
-import { circularPositions, expansionPositions, geographicPositions, hasCoordinates } from "../src/layouts.ts";
+import { circularPositions, expansionPositions, geographicPositions, hasCoordinates, LAYOUTS } from "../src/layouts.ts";
 
 const node = (id: string, props: GraphNode["props"] = {}): GraphNode => ({ id, labels: [], props });
 const edge = (source: string, target: string): GraphEdge => ({ id: `${source}-${target}`, type: "T", source, target, props: {} });
@@ -62,5 +62,20 @@ describe("circular layout", () => {
     for (const r of radius) expect(r).toBeCloseTo(radius[0]!);
     const order = [...p].sort(([, u], [, v]) => Math.atan2(u.y, u.x) - Math.atan2(v.y, v.x)).map(([id]) => id).join("");
     expect("abcdabcd").toContain(order);
+  });
+});
+
+describe("layout registry", () => {
+  it("gives every layout finite positions for an empty and a single-node graph", () => {
+    for (const layout of Object.values(LAYOUTS)) {
+      expect(layout.positions([], [], { kept: new Map() }).size).toBe(0);
+      const p = layout.positions([node("a")], [], { kept: new Map() }).get("a")!;
+      expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
+    }
+  });
+  it("does not move nodes that force has already placed", () => {
+    const kept = new Map([["a", { x: 0, y: 0 }]]);
+    const p = LAYOUTS.force.positions([node("a"), node("b")], [edge("a", "b")], { kept });
+    expect([...p.keys()]).toEqual(["b"]);
   });
 });

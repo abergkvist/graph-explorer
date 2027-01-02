@@ -9,7 +9,7 @@ import { GraphCanvas } from "./components/graph-canvas.tsx";
 import { NodeDetails } from "./components/node-details.tsx";
 import { Toolbar } from "./components/toolbar.tsx";
 import { Message } from "./message.tsx";
-import { hasCoordinates, type LayoutName } from "./layouts.ts";
+import { LAYOUTS, type LayoutName } from "./layouts.ts";
 import { cutNote, pickView, searchNodes, writeNote, type Captions, type Selection } from "./model.ts";
 import type { Theme } from "./palette.ts";
 
@@ -65,7 +65,7 @@ export function ResultView({ result: given, theme, expandNode, onSelect, onCapti
     setExpansion({});
     setSearch("");
     if (!given.table.columns.length) setTab("graph");
-    if (layout === "geographic" && !hasCoordinates(given.nodes)) setLayout("force");
+    if (!(LAYOUTS[layout].available?.(given.nodes) ?? true)) setLayout("force");
   }
   const current = useRef(given);
   current.current = given;

@@ -1,9 +1,24 @@
-// Deterministic layouts. The force layout lives in the renderer, since it works on the drawn graph.
+// Every layout, as pure functions from a graph to positions. LAYOUTS at the bottom describes them.
+import { MultiDirectedGraph } from "graphology";
+import forceAtlas2 from "graphology-layout-forceatlas2";
 import type { GraphEdge, GraphNode } from "@graph-explorer/normalizer";
 
-export const LAYOUTS = { force: "Force", geographic: "Geographic", circular: "Circular" } as const;
-export type LayoutName = keyof typeof LAYOUTS;
+export type LayoutName = "force" | "circular" | "geographic";
 export interface Position { x: number; y: number }
+export interface LayoutContext {
+  /** Nodes that stay where they are. */
+  kept: Map<string, Position>;
+  /** The selected node. */
+  center?: string;
+}
+export interface Layout {
+  label: string;
+  /** Whether nodes already drawn stay where they are when the graph changes, e.g. on expand. */
+  keepsPositions: boolean;
+  positions(nodes: GraphNode[], edges: GraphEdge[], context: LayoutContext): Map<string, Position>;
+  /** Left out of the menu when false. */
+  available?(nodes: GraphNode[]): boolean;
+}
 
 /** lat/lon, latitude/longitude, or any property holding a WGS 84 point. */
 function coordinates({ props }: GraphNode): { lat: number; lon: number } | undefined {
@@ -167,3 +182,37 @@ export function circularPositions(nodes: GraphNode[], edges: GraphEdge[]): Map<s
     }),
   );
 }
+
+/** ForceAtlas2. Placed nodes stay: new ones are fanned out, as running the forces again would pull them back in. */
+export function forcePositions(nodes: GraphNode[], edges: GraphEdge[], { kept }: LayoutContext): Map<string, Position> {
+  if (nodes.some((n) => kept.has(n.id))) return expansionPositions(nodes, edges, kept);
+
+  // Start on a circle and let the forces sort it out.
+  const graph = new MultiDirectedGraph();
+  nodes.forEach(({ id }, i) => {
+    const angle = (2 * Math.PI * i) / nodes.length;
+    graph.addNode(id, { x: Math.cos(angle) * 100, y: Math.sin(angle) * 100 });
+  });
+  for (const edge of edges) graph.addDirectedEdgeWithKey(edge.id, edge.source, edge.target);
+  if (graph.order <= 1) return new Map(graph.mapNodes((id, a) => [id, { x: a.x as number, y: a.y as number }]));
+
+  // Strong gravity holds unconnected parts together: they would otherwise drift so far apart that each
+  // one shrinks to a dot. Many slow iterations untangle sparse networks. Above 300 nodes the
+  // Barnes-Hut approximation keeps it fast.
+  const large = graph.order > 300;
+  return new Map(
+    Object.entries(
+      forceAtlas2(graph, {
+        iterations: large ? 1200 : 3000,
+        settings: { adjustSizes: false, gravity: 0.5, strongGravityMode: true, scalingRatio: 10, slowDown: 2, barnesHutOptimize: large },
+      }),
+    ) as [string, Position][],
+  );
+}
+
+/** In menu order. */
+export const LAYOUTS: Record<LayoutName, Layout> = {
+  force: { label: "Force", keepsPositions: true, positions: forcePositions },
+  circular: { label: "Circular", keepsPositions: false, positions: circularPositions },
+  geographic: { label: "Geographic", keepsPositions: true, positions: geographicPositions, available: hasCoordinates },
+};
